@@ -1,0 +1,11 @@
+modelo,horizonte,OE3_reduccion_MAE_vs_prophet_%,OE3_cumple,OE4_sensibilidad,OE4_precision,OE4_anticipacion_dias,OE4_cumple
+Ingenuo estacional,30,-34.9,False,0.25,0.412,6.5,False
+Ingenuo estacional,60,,,0.2,0.594,16.8,False
+Regresión lineal,30,-3.0,False,0.446,0.287,14.4,False
+Regresión lineal,60,,,0.4,0.409,24.0,False
+Prophet,30,,,0.411,0.258,12.6,False
+Prophet,60,,,0.347,0.268,22.6,False
+XGBoost,30,-11.1,False,0.482,0.152,12.4,False
+XGBoost,60,,,0.453,0.209,24.8,False
+Combinación,30,-0.7,False,0.446,0.25,11.4,False
+Combinación,60,,,0.442,0.35,23.7,False

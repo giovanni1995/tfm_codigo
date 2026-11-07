@@ -1,0 +1,16 @@
+{
+  "nulos": 622,
+  "ceros": 433,
+  "mayor_100": 15,
+  "averias": 243,
+  "faltantes": 1313,
+  "faltantes_pct": 0.15,
+  "celdas_hueco": 78,
+  "celdas_corta": 15,
+  "celdas_excluidas": 92,
+  "celdas_validas": 1606,
+  "valores_interpolados": 12228,
+  "small_validas": 44,
+  "small_excluidas": 13,
+  "metodo_relleno": "lineal_semanal"
+}

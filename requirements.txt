@@ -1,0 +1,20 @@
+# Datos y gráficas
+pandas
+numpy
+pyarrow
+openpyxl
+matplotlib
+scipy
+# Modelos de referencia
+scikit-learn
+prophet
+# Modelos propuestos
+xgboost
+optuna
+shap
+neuralforecast        # instala también PyTorch (TCN y PatchTST)
+# Seguimiento y notebook
+mlflow
+jupyter
+ipykernel
+nbstripout

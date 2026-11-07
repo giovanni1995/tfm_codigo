@@ -1,0 +1,66 @@
+{
+  "naive_DL": {
+    "modelo": "naive",
+    "enlace": "DL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 0.0,
+    "segundos_por_origen": 0.0
+  },
+  "lineal_DL": {
+    "modelo": "lineal",
+    "enlace": "DL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 10.4,
+    "segundos_por_origen": 1.7
+  },
+  "prophet_DL": {
+    "modelo": "prophet",
+    "enlace": "DL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 3755.9,
+    "segundos_por_origen": 626.0
+  },
+  "xgboost_DL": {
+    "modelo": "xgboost",
+    "enlace": "DL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 34.1,
+    "segundos_por_origen": 5.7
+  },
+  "naive_UL": {
+    "modelo": "naive",
+    "enlace": "UL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 0.0,
+    "segundos_por_origen": 0.0
+  },
+  "lineal_UL": {
+    "modelo": "lineal",
+    "enlace": "UL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 9.6,
+    "segundos_por_origen": 1.6
+  },
+  "prophet_UL": {
+    "modelo": "prophet",
+    "enlace": "UL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 1968.5,
+    "segundos_por_origen": 328.1
+  },
+  "xgboost_UL": {
+    "modelo": "xgboost",
+    "enlace": "UL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 28.4,
+    "segundos_por_origen": 4.7
+  }
+}

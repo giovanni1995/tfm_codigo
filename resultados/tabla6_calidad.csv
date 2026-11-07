@@ -1,0 +1,9 @@
+Problema,Casos,Tratamiento
+Registro vacío,622 registros,Valor faltante
+Utilización igual a 0 %,433 registros,Valor faltante
+Utilización superior al 100 %,15 registros,Valor faltante
+"Día de avería (tráfico nulo y PRB ≤ 1,5 %)",243 registros,Valor faltante
+Hueco de hasta tres días,12228 valores,Interpolación lineal + semana anterior
+Hueco de más de tres días,78 celdas,Celda excluida
+Menos de seis meses de histórico,15 celdas,Celda excluida
+Celdas válidas tras la limpieza,1606 celdas,Conjunto de trabajo

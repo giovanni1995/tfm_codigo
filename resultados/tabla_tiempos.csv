@@ -1,0 +1,9 @@
+modelo,enlace,celdas,origenes,segundos_total,segundos_por_origen,minutos_total,segundos_por_celda_y_origen
+naive,DL,1606,6,0.0,0.0,0.0,0.0
+lineal,DL,1606,6,8.5,1.4,0.1,0.001
+prophet,DL,1606,6,2242.8,373.8,37.4,0.233
+xgboost,DL,1606,6,33.2,5.5,0.6,0.003
+naive,UL,1606,6,0.0,0.0,0.0,0.0
+lineal,UL,1606,6,11.8,2.0,0.2,0.001
+prophet,UL,1606,6,1781.1,296.9,29.7,0.185
+xgboost,UL,1606,6,26.9,4.5,0.4,0.003

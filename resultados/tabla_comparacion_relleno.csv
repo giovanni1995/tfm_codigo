@@ -1,0 +1,5 @@
+,hueco de 1 día,hueco de 2 días,hueco de 3 días,media
+Media lineal + semana anterior,4.581,4.736,4.873,4.73
+Interpolación lineal,5.01,5.411,5.725,5.382
+Mismo día semana anterior,5.497,5.484,5.511,5.497
+Último valor (ffill),5.963,6.533,6.833,6.443

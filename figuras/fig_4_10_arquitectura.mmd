@@ -1,0 +1,23 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Arial','fontSize':'21px','primaryColor':'#ffffff','primaryBorderColor':'#52514e','lineColor':'#52514e','primaryTextColor':'#0b0b0b','clusterBkg':'#fbfbf9','clusterBorder':'#8a8983'}}}%%
+flowchart TB
+    A[("Contadores del gestor<br/>de red Huawei (Excel)")] -->|convertir.py| B[("Trafico DMQ.parquet")]
+    B --> S1
+    subgraph NB["pipeline_tfm.ipynb · funciones comunes en utils.py"]
+    direction TB
+    S1["<b>1-4 · Datos</b><br/>comprensión, limpieza y relleno,<br/>análisis exploratorio, reglas de alerta"] --> D[("datos/<br/>limpios.parquet")]
+    D --> S5["<b>5 · Modelos de referencia</b><br/>ingenuo estacional,<br/>regresión lineal, Prophet"]
+    D --> S6["<b>6 · Modelos propuestos</b><br/>XGBoost, TCN, PatchTST<br/>(Optuna) y combinación"]
+    S5 --> P[("predicciones/<br/>*.parquet")]
+    S6 --> P
+    P --> S7["<b>7-8 · Evaluación</b><br/>reglas de alerta de CNT EP,<br/>métricas de error y de alertas,<br/>SHAP, cumplimiento de objetivos"]
+    D --> S7
+    end
+    S7 --> R["Tablas, figuras<br/>y resumen de cifras<br/>(resultados/, figuras/)"]
+    S5 -.-> M["MLflow"]
+    S6 -.-> M
+    classDef nb fill:#DCEFF7,stroke:#0098CD,stroke-width:1.5px;
+    classDef file fill:#f1f0ec,stroke:#8a8983;
+    classDef aux fill:#ffffff,stroke:#8a8983,stroke-dasharray:4 3;
+    class S1,S5,S6,S7 nb;
+    class A,B,D,P,R file;
+    class M aux;

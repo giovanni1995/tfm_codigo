@@ -1,0 +1,17 @@
+# Entorno
+venv/
+venv*/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+lightning_logs/
+
+# Datos de CNT EP: NO se publican
+Trafico DMQ.*
+*.xlsx
+*.csv
+*.parquet
+datos/
+predicciones/
+mlruns/
+!resultados/*.csv

@@ -1,0 +1,997 @@
+{
+  "descripcion": {
+    "filas_fichero": 1010839,
+    "fechas_fichero": "2025-01-01 a 2026-09-06",
+    "filas_estudio": 897838,
+    "dias_con_datos": 544,
+    "dias_calendario": 546,
+    "dias_sin_datos": [
+      "2025-08-15",
+      "2025-08-25"
+    ],
+    "dias_cobertura_parcial": {
+      "2025-03-12": 1393,
+      "2025-07-11": 270,
+      "2025-07-18": 270,
+      "2025-07-19": 270,
+      "2025-07-25": 270,
+      "2025-07-26": 270,
+      "2025-08-30": 270,
+      "2026-04-28": 1304
+    },
+    "celdas": 1698,
+    "sitios": 432,
+    "celdas_por_sitio_mediana": 3.0,
+    "small_cells": 57,
+    "filas_columnas_desplazadas": 520512
+  },
+  "calidad": {
+    "nulos": 622,
+    "ceros": 433,
+    "mayor_100": 15,
+    "averias": 243,
+    "faltantes": 1313,
+    "faltantes_pct": 0.15,
+    "celdas_hueco": 78,
+    "celdas_corta": 15,
+    "celdas_excluidas": 92,
+    "celdas_validas": 1606,
+    "valores_interpolados": 12228,
+    "small_validas": 44,
+    "small_excluidas": 13,
+    "metodo_relleno": "lineal_semanal"
+  },
+  "eda_dl": {
+    "media": 23.254670137690297,
+    "mediana": 15.26,
+    "p95": 69.58,
+    "celdas_med_<10": 514,
+    "celdas_med_>50": 183,
+    "celdas_med_>70": 24,
+    "semana": {
+      "0": 23.66,
+      "1": 25.1,
+      "2": 24.78,
+      "3": 24.46,
+      "4": 24.12,
+      "5": 21.26,
+      "6": 19.41
+    },
+    "acf": {
+      "1": 0.41367257960232534,
+      "7": 0.4510671419376192
+    },
+    "feriados_var_media": -24.944650819662755,
+    "feriados_var_rango": [
+      -34.43807149257538,
+      -17.259609669078745
+    ],
+    "media_mensual_2025_2026": {
+      "1": [
+        18.2,
+        25.7
+      ],
+      "2": [
+        19.1,
+        26.2
+      ],
+      "3": [
+        18.9,
+        27.5
+      ],
+      "4": [
+        20.1,
+        27.7
+      ],
+      "5": [
+        19.9,
+        28.0
+      ],
+      "6": [
+        20.3,
+        31.1
+      ]
+    },
+    "crecimiento_pp": {
+      "1": 7.49,
+      "2": 7.12,
+      "3": 8.61,
+      "4": 7.64,
+      "5": 8.09,
+      "6": 10.88
+    },
+    "mediana_small": 9.9025,
+    "mediana_macro": 15.254999999999999
+  },
+  "eda_ul": {
+    "media": 16.123114930397342,
+    "mediana": 12.27,
+    "p95": 40.48
+  },
+  "cambio_nivel": {
+    "celdas": 1656,
+    "ratio_prb_dl": 1.256,
+    "ratio_prb_ul": 1.234,
+    "ratio_trafico": 1.046,
+    "ratio_usuarios": 1.039,
+    "pct_celdas_prb_sube_10": 65.9,
+    "corr_prb_usuarios": 0.47,
+    "corr_prb_trafico": 0.55,
+    "mb_por_punto_prb_antes": 1095.0,
+    "mb_por_punto_prb_despues": 902.0,
+    "variacion_mb_por_punto_prb_pct": -17.6
+  },
+  "gracia_dias": 7,
+  "episodios_prueba_dl": {
+    "planificacion": 43,
+    "accion": 15
+  },
+  "celdas_con_alerta_prueba_dl": 51,
+  "celdas_evaluadas": 1606,
+  "hiperparametros": {
+    "xgboost": {
+      "n_estimators": 200,
+      "max_depth": 3,
+      "learning_rate": 0.06254595572205579,
+      "subsample": 0.9505233572731326,
+      "colsample_bytree": 0.7384087737964004,
+      "min_child_weight": 11
+    }
+  },
+  "error": [
+    {
+      "modelo": "naive",
+      "enlace": "DL",
+      "horizonte": 30,
+      "MAE": 6.684,
+      "RMSE": 10.746,
+      "MASE": 1.3,
+      "MAE_zona_60": 11.625,
+      "sesgo_zona_60": -6.64,
+      "n_valores": 288284
+    },
+    {
+      "modelo": "naive",
+      "enlace": "DL",
+      "horizonte": 60,
+      "MAE": 6.611,
+      "RMSE": 10.551,
+      "MASE": 1.298,
+      "MAE_zona_60": 11.541,
+      "sesgo_zona_60": -6.699,
+      "n_valores": 480403
+    },
+    {
+      "modelo": "naive",
+      "enlace": "UL",
+      "horizonte": 30,
+      "MAE": 5.335,
+      "RMSE": 9.38,
+      "MASE": 1.413,
+      "MAE_zona_60": 24.081,
+      "sesgo_zona_60": -22.382,
+      "n_valores": 288284
+    },
+    {
+      "modelo": "naive",
+      "enlace": "UL",
+      "horizonte": 60,
+      "MAE": 5.316,
+      "RMSE": 9.322,
+      "MASE": 1.427,
+      "MAE_zona_60": 24.759,
+      "sesgo_zona_60": -23.113,
+      "n_valores": 480403
+    },
+    {
+      "modelo": "lineal",
+      "enlace": "DL",
+      "horizonte": 30,
+      "MAE": 5.102,
+      "RMSE": 7.982,
+      "MASE": 0.992,
+      "MAE_zona_60": 9.573,
+      "sesgo_zona_60": -6.416,
+      "n_valores": 288284
+    },
+    {
+      "modelo": "lineal",
+      "enlace": "DL",
+      "horizonte": 60,
+      "MAE": 5.204,
+      "RMSE": 8.129,
+      "MASE": 1.019,
+      "MAE_zona_60": 9.776,
+      "sesgo_zona_60": -6.419,
+      "n_valores": 480403
+    },
+    {
+      "modelo": "lineal",
+      "enlace": "UL",
+      "horizonte": 30,
+      "MAE": 3.964,
+      "RMSE": 6.823,
+      "MASE": 1.049,
+      "MAE_zona_60": 23.25,
+      "sesgo_zona_60": -22.738,
+      "n_valores": 288284
+    },
+    {
+      "modelo": "lineal",
+      "enlace": "UL",
+      "horizonte": 60,
+      "MAE": 4.034,
+      "RMSE": 6.94,
+      "MASE": 1.08,
+      "MAE_zona_60": 23.73,
+      "sesgo_zona_60": -23.184,
+      "n_valores": 480403
+    },
+    {
+      "modelo": "prophet",
+      "enlace": "DL",
+      "horizonte": 30,
+      "MAE": 4.955,
+      "RMSE": 7.799,
+      "MASE": 0.967,
+      "MAE_zona_60": 9.241,
+      "sesgo_zona_60": -6.193,
+      "n_valores": 288284
+    },
+    {
+      "modelo": "prophet",
+      "enlace": "DL",
+      "horizonte": 60,
+      "MAE": 5.133,
+      "RMSE": 8.085,
+      "MASE": 1.007,
+      "MAE_zona_60": 9.714,
+      "sesgo_zona_60": -6.493,
+      "n_valores": 480403
+    },
+    {
+      "modelo": "prophet",
+      "enlace": "UL",
+      "horizonte": 30,
+      "MAE": 3.963,
+      "RMSE": 6.799,
+      "MASE": 1.054,
+      "MAE_zona_60": 22.858,
+      "sesgo_zona_60": -22.127,
+      "n_valores": 288284
+    },
+    {
+      "modelo": "prophet",
+      "enlace": "UL",
+      "horizonte": 60,
+      "MAE": 4.057,
+      "RMSE": 6.96,
+      "MASE": 1.093,
+      "MAE_zona_60": 23.535,
+      "sesgo_zona_60": -22.645,
+      "n_valores": 480403
+    },
+    {
+      "modelo": "xgboost",
+      "enlace": "DL",
+      "horizonte": 30,
+      "MAE": 5.504,
+      "RMSE": 8.292,
+      "MASE": 1.081,
+      "MAE_zona_60": 9.505,
+      "sesgo_zona_60": -5.978,
+      "n_valores": 288284
+    },
+    {
+      "modelo": "xgboost",
+      "enlace": "DL",
+      "horizonte": 60,
+      "MAE": 5.959,
+      "RMSE": 8.782,
+      "MASE": 1.181,
+      "MAE_zona_60": 9.84,
+      "sesgo_zona_60": -6.128,
+      "n_valores": 480403
+    },
+    {
+      "modelo": "xgboost",
+      "enlace": "UL",
+      "horizonte": 30,
+      "MAE": 4.677,
+      "RMSE": 7.291,
+      "MASE": 1.304,
+      "MAE_zona_60": 25.324,
+      "sesgo_zona_60": -25.152,
+      "n_valores": 288284
+    },
+    {
+      "modelo": "xgboost",
+      "enlace": "UL",
+      "horizonte": 60,
+      "MAE": 5.201,
+      "RMSE": 7.726,
+      "MASE": 1.517,
+      "MAE_zona_60": 26.773,
+      "sesgo_zona_60": -26.691,
+      "n_valores": 480403
+    },
+    {
+      "modelo": "combinacion",
+      "enlace": "DL",
+      "horizonte": 30,
+      "MAE": 4.988,
+      "RMSE": 7.712,
+      "MASE": 0.978,
+      "MAE_zona_60": 9.079,
+      "sesgo_zona_60": -6.085,
+      "n_valores": 288284
+    },
+    {
+      "modelo": "combinacion",
+      "enlace": "DL",
+      "horizonte": 60,
+      "MAE": 5.221,
+      "RMSE": 7.972,
+      "MASE": 1.031,
+      "MAE_zona_60": 9.436,
+      "sesgo_zona_60": -6.311,
+      "n_valores": 480403
+    },
+    {
+      "modelo": "combinacion",
+      "enlace": "UL",
+      "horizonte": 30,
+      "MAE": 4.156,
+      "RMSE": 6.839,
+      "MASE": 1.132,
+      "MAE_zona_60": 23.794,
+      "sesgo_zona_60": -23.64,
+      "n_valores": 288284
+    },
+    {
+      "modelo": "combinacion",
+      "enlace": "UL",
+      "horizonte": 60,
+      "MAE": 4.39,
+      "RMSE": 7.03,
+      "MASE": 1.232,
+      "MAE_zona_60": 24.752,
+      "sesgo_zona_60": -24.668,
+      "n_valores": 480403
+    }
+  ],
+  "alertas": [
+    {
+      "modelo": "naive",
+      "enlace": "DL",
+      "horizonte": 30,
+      "alerta": "accion",
+      "eventos_reales": 15.0,
+      "aciertos": 3.0,
+      "falsas_alarmas": 8.0,
+      "no_detectados": 12.0,
+      "sensibilidad": 0.2,
+      "precision": 0.273,
+      "F1": 0.231,
+      "anticipacion_media_dias": 2.667,
+      "desfase_medio_dias": 0.0
+    },
+    {
+      "modelo": "naive",
+      "enlace": "DL",
+      "horizonte": 30,
+      "alerta": "planificacion",
+      "eventos_reales": 41.0,
+      "aciertos": 11.0,
+      "falsas_alarmas": 12.0,
+      "no_detectados": 30.0,
+      "sensibilidad": 0.268,
+      "precision": 0.478,
+      "F1": 0.344,
+      "anticipacion_media_dias": 7.545,
+      "desfase_medio_dias": -1.091
+    },
+    {
+      "modelo": "naive",
+      "enlace": "DL",
+      "horizonte": 60,
+      "alerta": "accion",
+      "eventos_reales": 26.0,
+      "aciertos": 5.0,
+      "falsas_alarmas": 5.0,
+      "no_detectados": 21.0,
+      "sensibilidad": 0.192,
+      "precision": 0.5,
+      "F1": 0.278,
+      "anticipacion_media_dias": 19.4,
+      "desfase_medio_dias": -15.6
+    },
+    {
+      "modelo": "naive",
+      "enlace": "DL",
+      "horizonte": 60,
+      "alerta": "planificacion",
+      "eventos_reales": 69.0,
+      "aciertos": 14.0,
+      "falsas_alarmas": 8.0,
+      "no_detectados": 55.0,
+      "sensibilidad": 0.203,
+      "precision": 0.636,
+      "F1": 0.308,
+      "anticipacion_media_dias": 15.929,
+      "desfase_medio_dias": -9.0
+    },
+    {
+      "modelo": "lineal",
+      "enlace": "DL",
+      "horizonte": 30,
+      "alerta": "accion",
+      "eventos_reales": 15.0,
+      "aciertos": 6.0,
+      "falsas_alarmas": 37.0,
+      "no_detectados": 9.0,
+      "sensibilidad": 0.4,
+      "precision": 0.14,
+      "F1": 0.207,
+      "anticipacion_media_dias": 22.833,
+      "desfase_medio_dias": -6.667
+    },
+    {
+      "modelo": "lineal",
+      "enlace": "DL",
+      "horizonte": 30,
+      "alerta": "planificacion",
+      "eventos_reales": 41.0,
+      "aciertos": 19.0,
+      "falsas_alarmas": 25.0,
+      "no_detectados": 22.0,
+      "sensibilidad": 0.463,
+      "precision": 0.432,
+      "F1": 0.447,
+      "anticipacion_media_dias": 11.789,
+      "desfase_medio_dias": -0.211
+    },
+    {
+      "modelo": "lineal",
+      "enlace": "DL",
+      "horizonte": 60,
+      "alerta": "accion",
+      "eventos_reales": 26.0,
+      "aciertos": 12.0,
+      "falsas_alarmas": 34.0,
+      "no_detectados": 14.0,
+      "sensibilidad": 0.462,
+      "precision": 0.261,
+      "F1": 0.333,
+      "anticipacion_media_dias": 30.75,
+      "desfase_medio_dias": -1.667
+    },
+    {
+      "modelo": "lineal",
+      "enlace": "DL",
+      "horizonte": 60,
+      "alerta": "planificacion",
+      "eventos_reales": 69.0,
+      "aciertos": 26.0,
+      "falsas_alarmas": 21.0,
+      "no_detectados": 43.0,
+      "sensibilidad": 0.377,
+      "precision": 0.553,
+      "F1": 0.448,
+      "anticipacion_media_dias": 20.923,
+      "desfase_medio_dias": -5.615
+    },
+    {
+      "modelo": "prophet",
+      "enlace": "DL",
+      "horizonte": 30,
+      "alerta": "accion",
+      "eventos_reales": 15.0,
+      "aciertos": 7.0,
+      "falsas_alarmas": 36.0,
+      "no_detectados": 8.0,
+      "sensibilidad": 0.467,
+      "precision": 0.163,
+      "F1": 0.241,
+      "anticipacion_media_dias": 18.286,
+      "desfase_medio_dias": -5.857
+    },
+    {
+      "modelo": "prophet",
+      "enlace": "DL",
+      "horizonte": 30,
+      "alerta": "planificacion",
+      "eventos_reales": 41.0,
+      "aciertos": 16.0,
+      "falsas_alarmas": 30.0,
+      "no_detectados": 25.0,
+      "sensibilidad": 0.39,
+      "precision": 0.348,
+      "F1": 0.368,
+      "anticipacion_media_dias": 10.125,
+      "desfase_medio_dias": 0.438
+    },
+    {
+      "modelo": "prophet",
+      "enlace": "DL",
+      "horizonte": 60,
+      "alerta": "accion",
+      "eventos_reales": 26.0,
+      "aciertos": 11.0,
+      "falsas_alarmas": 46.0,
+      "no_detectados": 15.0,
+      "sensibilidad": 0.423,
+      "precision": 0.193,
+      "F1": 0.265,
+      "anticipacion_media_dias": 32.364,
+      "desfase_medio_dias": -19.091
+    },
+    {
+      "modelo": "prophet",
+      "enlace": "DL",
+      "horizonte": 60,
+      "alerta": "planificacion",
+      "eventos_reales": 69.0,
+      "aciertos": 22.0,
+      "falsas_alarmas": 44.0,
+      "no_detectados": 47.0,
+      "sensibilidad": 0.319,
+      "precision": 0.333,
+      "F1": 0.326,
+      "anticipacion_media_dias": 17.727,
+      "desfase_medio_dias": -3.045
+    },
+    {
+      "modelo": "xgboost",
+      "enlace": "DL",
+      "horizonte": 30,
+      "alerta": "accion",
+      "eventos_reales": 15.0,
+      "aciertos": 13.0,
+      "falsas_alarmas": 73.0,
+      "no_detectados": 2.0,
+      "sensibilidad": 0.867,
+      "precision": 0.151,
+      "F1": 0.257,
+      "anticipacion_media_dias": 15.846,
+      "desfase_medio_dias": -2.154
+    },
+    {
+      "modelo": "xgboost",
+      "enlace": "DL",
+      "horizonte": 30,
+      "alerta": "planificacion",
+      "eventos_reales": 41.0,
+      "aciertos": 14.0,
+      "falsas_alarmas": 78.0,
+      "no_detectados": 27.0,
+      "sensibilidad": 0.341,
+      "precision": 0.152,
+      "F1": 0.211,
+      "anticipacion_media_dias": 9.143,
+      "desfase_medio_dias": 1.929
+    },
+    {
+      "modelo": "xgboost",
+      "enlace": "DL",
+      "horizonte": 60,
+      "alerta": "accion",
+      "eventos_reales": 26.0,
+      "aciertos": 20.0,
+      "falsas_alarmas": 63.0,
+      "no_detectados": 6.0,
+      "sensibilidad": 0.769,
+      "precision": 0.241,
+      "F1": 0.367,
+      "anticipacion_media_dias": 27.35,
+      "desfase_medio_dias": -13.25
+    },
+    {
+      "modelo": "xgboost",
+      "enlace": "DL",
+      "horizonte": 60,
+      "alerta": "planificacion",
+      "eventos_reales": 69.0,
+      "aciertos": 23.0,
+      "falsas_alarmas": 100.0,
+      "no_detectados": 46.0,
+      "sensibilidad": 0.333,
+      "precision": 0.187,
+      "F1": 0.24,
+      "anticipacion_media_dias": 22.565,
+      "desfase_medio_dias": -7.13
+    },
+    {
+      "modelo": "combinacion",
+      "enlace": "DL",
+      "horizonte": 30,
+      "alerta": "accion",
+      "eventos_reales": 15.0,
+      "aciertos": 10.0,
+      "falsas_alarmas": 43.0,
+      "no_detectados": 5.0,
+      "sensibilidad": 0.667,
+      "precision": 0.189,
+      "F1": 0.294,
+      "anticipacion_media_dias": 14.6,
+      "desfase_medio_dias": -2.7
+    },
+    {
+      "modelo": "combinacion",
+      "enlace": "DL",
+      "horizonte": 30,
+      "alerta": "planificacion",
+      "eventos_reales": 41.0,
+      "aciertos": 15.0,
+      "falsas_alarmas": 32.0,
+      "no_detectados": 26.0,
+      "sensibilidad": 0.366,
+      "precision": 0.319,
+      "F1": 0.341,
+      "anticipacion_media_dias": 9.333,
+      "desfase_medio_dias": 1.867
+    },
+    {
+      "modelo": "combinacion",
+      "enlace": "DL",
+      "horizonte": 60,
+      "alerta": "accion",
+      "eventos_reales": 26.0,
+      "aciertos": 19.0,
+      "falsas_alarmas": 41.0,
+      "no_detectados": 7.0,
+      "sensibilidad": 0.731,
+      "precision": 0.317,
+      "F1": 0.442,
+      "anticipacion_media_dias": 27.474,
+      "desfase_medio_dias": -11.211
+    },
+    {
+      "modelo": "combinacion",
+      "enlace": "DL",
+      "horizonte": 60,
+      "alerta": "planificacion",
+      "eventos_reales": 69.0,
+      "aciertos": 23.0,
+      "falsas_alarmas": 37.0,
+      "no_detectados": 46.0,
+      "sensibilidad": 0.333,
+      "precision": 0.383,
+      "F1": 0.357,
+      "anticipacion_media_dias": 20.609,
+      "desfase_medio_dias": -5.043
+    }
+  ],
+  "significancia": [
+    {
+      "modelo": "combinacion",
+      "referencia": "prophet",
+      "celdas": 1605,
+      "MAE_medio_modelo": 4.9887,
+      "MAE_medio_referencia": 4.9557,
+      "diferencia_mediana": 0.0558,
+      "pct_celdas_mejor": 39.8131,
+      "p_valor": 0.0,
+      "significativo_5pct": true
+    },
+    {
+      "modelo": "lineal",
+      "referencia": "prophet",
+      "celdas": 1605,
+      "MAE_medio_modelo": 5.1023,
+      "MAE_medio_referencia": 4.9557,
+      "diferencia_mediana": 0.0007,
+      "pct_celdas_mejor": 49.7196,
+      "p_valor": 0.0,
+      "significativo_5pct": true
+    },
+    {
+      "modelo": "naive",
+      "referencia": "prophet",
+      "celdas": 1605,
+      "MAE_medio_modelo": 6.6844,
+      "MAE_medio_referencia": 4.9557,
+      "diferencia_mediana": 1.4156,
+      "pct_celdas_mejor": 3.5514,
+      "p_valor": 0.0,
+      "significativo_5pct": true
+    },
+    {
+      "modelo": "xgboost",
+      "referencia": "prophet",
+      "celdas": 1605,
+      "MAE_medio_modelo": 5.504,
+      "MAE_medio_referencia": 4.9557,
+      "diferencia_mediana": 0.3791,
+      "pct_celdas_mejor": 17.5078,
+      "p_valor": 0.0,
+      "significativo_5pct": true
+    }
+  ],
+  "comparacion_relleno": [
+    {
+      "index": "Media lineal + semana anterior",
+      "hueco de 1 día": 4.581,
+      "hueco de 2 días": 4.736,
+      "hueco de 3 días": 4.873,
+      "media": 4.73
+    },
+    {
+      "index": "Interpolación lineal",
+      "hueco de 1 día": 5.01,
+      "hueco de 2 días": 5.411,
+      "hueco de 3 días": 5.725,
+      "media": 5.382
+    },
+    {
+      "index": "Mismo día semana anterior",
+      "hueco de 1 día": 5.497,
+      "hueco de 2 días": 5.484,
+      "hueco de 3 días": 5.511,
+      "media": 5.497
+    },
+    {
+      "index": "Último valor (ffill)",
+      "hueco de 1 día": 5.963,
+      "hueco de 2 días": 6.533,
+      "hueco de 3 días": 6.833,
+      "media": 6.443
+    }
+  ],
+  "error_por_dia": [
+    {
+      "dias_adelante": 1,
+      "combinacion": 4.612188866124099,
+      "lineal": 4.803457408439776,
+      "naive": 6.123763894092669,
+      "prophet": 4.788483773533999,
+      "xgboost": 4.914560570096618
+    },
+    {
+      "dias_adelante": 7,
+      "combinacion": 4.4505963978863585,
+      "lineal": 4.7246097454966955,
+      "naive": 6.927164330218068,
+      "prophet": 4.495483779905466,
+      "xgboost": 4.88012183014938
+    },
+    {
+      "dias_adelante": 14,
+      "combinacion": 4.921020074042508,
+      "lineal": 5.0026267036198275,
+      "naive": 7.0237716591872354,
+      "prophet": 4.789666986250747,
+      "xgboost": 5.515123672837837
+    },
+    {
+      "dias_adelante": 30,
+      "combinacion": 5.818207431261243,
+      "lineal": 5.727785212796018,
+      "naive": 7.709779219159287,
+      "prophet": 5.781300856058639,
+      "xgboost": 6.546938099976533
+    },
+    {
+      "dias_adelante": 60,
+      "combinacion": 7.516788397569307,
+      "lineal": 7.985650299093251,
+      "naive": 8.833056006493507,
+      "prophet": 7.915723419894949,
+      "xgboost": 8.078187802947841
+    }
+  ],
+  "objetivos": [
+    {
+      "modelo": "Ingenuo estacional",
+      "horizonte": 30,
+      "OE3_reduccion_MAE_vs_prophet_%": -34.9,
+      "OE3_cumple": false,
+      "OE4_sensibilidad": 0.25,
+      "OE4_precision": 0.412,
+      "OE4_anticipacion_dias": 6.5,
+      "OE4_cumple": false
+    },
+    {
+      "modelo": "Ingenuo estacional",
+      "horizonte": 60,
+      "OE3_reduccion_MAE_vs_prophet_%": NaN,
+      "OE3_cumple": null,
+      "OE4_sensibilidad": 0.2,
+      "OE4_precision": 0.594,
+      "OE4_anticipacion_dias": 16.8,
+      "OE4_cumple": false
+    },
+    {
+      "modelo": "Regresión lineal",
+      "horizonte": 30,
+      "OE3_reduccion_MAE_vs_prophet_%": -3.0,
+      "OE3_cumple": false,
+      "OE4_sensibilidad": 0.446,
+      "OE4_precision": 0.287,
+      "OE4_anticipacion_dias": 14.4,
+      "OE4_cumple": false
+    },
+    {
+      "modelo": "Regresión lineal",
+      "horizonte": 60,
+      "OE3_reduccion_MAE_vs_prophet_%": NaN,
+      "OE3_cumple": null,
+      "OE4_sensibilidad": 0.4,
+      "OE4_precision": 0.409,
+      "OE4_anticipacion_dias": 24.0,
+      "OE4_cumple": false
+    },
+    {
+      "modelo": "Prophet",
+      "horizonte": 30,
+      "OE3_reduccion_MAE_vs_prophet_%": NaN,
+      "OE3_cumple": null,
+      "OE4_sensibilidad": 0.411,
+      "OE4_precision": 0.258,
+      "OE4_anticipacion_dias": 12.6,
+      "OE4_cumple": false
+    },
+    {
+      "modelo": "Prophet",
+      "horizonte": 60,
+      "OE3_reduccion_MAE_vs_prophet_%": NaN,
+      "OE3_cumple": null,
+      "OE4_sensibilidad": 0.347,
+      "OE4_precision": 0.268,
+      "OE4_anticipacion_dias": 22.6,
+      "OE4_cumple": false
+    },
+    {
+      "modelo": "XGBoost",
+      "horizonte": 30,
+      "OE3_reduccion_MAE_vs_prophet_%": -11.1,
+      "OE3_cumple": false,
+      "OE4_sensibilidad": 0.482,
+      "OE4_precision": 0.152,
+      "OE4_anticipacion_dias": 12.4,
+      "OE4_cumple": false
+    },
+    {
+      "modelo": "XGBoost",
+      "horizonte": 60,
+      "OE3_reduccion_MAE_vs_prophet_%": NaN,
+      "OE3_cumple": null,
+      "OE4_sensibilidad": 0.453,
+      "OE4_precision": 0.209,
+      "OE4_anticipacion_dias": 24.8,
+      "OE4_cumple": false
+    },
+    {
+      "modelo": "Combinación",
+      "horizonte": 30,
+      "OE3_reduccion_MAE_vs_prophet_%": -0.7,
+      "OE3_cumple": false,
+      "OE4_sensibilidad": 0.446,
+      "OE4_precision": 0.25,
+      "OE4_anticipacion_dias": 11.4,
+      "OE4_cumple": false
+    },
+    {
+      "modelo": "Combinación",
+      "horizonte": 60,
+      "OE3_reduccion_MAE_vs_prophet_%": NaN,
+      "OE3_cumple": null,
+      "OE4_sensibilidad": 0.442,
+      "OE4_precision": 0.35,
+      "OE4_anticipacion_dias": 23.7,
+      "OE4_cumple": false
+    }
+  ],
+  "shap": {
+    "rezago_1": 3.466900110244751,
+    "rezago_7": 3.102799892425537,
+    "media_7": 2.765000104904175,
+    "media_14": 2.5035998821258545,
+    "rezago_14": 2.0146000385284424,
+    "rezago_28": 1.631600022315979,
+    "dia_semana": 0.8406999707221985,
+    "media_30": 0.6689000129699707,
+    "feriado": 0.3686000108718872,
+    "cambio_nivel": 0.15049999952316284,
+    "desv_30": 0.14300000667572021,
+    "desv_14": 0.1234000027179718,
+    "desv_7": 0.10289999842643738
+  },
+  "tiempos": [
+    {
+      "modelo": "naive",
+      "enlace": "DL",
+      "celdas": 1606,
+      "origenes": 6,
+      "segundos_total": 0.0,
+      "segundos_por_origen": 0.0,
+      "minutos_total": 0.0,
+      "segundos_por_celda_y_origen": 0.0
+    },
+    {
+      "modelo": "lineal",
+      "enlace": "DL",
+      "celdas": 1606,
+      "origenes": 6,
+      "segundos_total": 8.5,
+      "segundos_por_origen": 1.4,
+      "minutos_total": 0.1,
+      "segundos_por_celda_y_origen": 0.001
+    },
+    {
+      "modelo": "prophet",
+      "enlace": "DL",
+      "celdas": 1606,
+      "origenes": 6,
+      "segundos_total": 2242.8,
+      "segundos_por_origen": 373.8,
+      "minutos_total": 37.4,
+      "segundos_por_celda_y_origen": 0.233
+    },
+    {
+      "modelo": "xgboost",
+      "enlace": "DL",
+      "celdas": 1606,
+      "origenes": 6,
+      "segundos_total": 33.2,
+      "segundos_por_origen": 5.5,
+      "minutos_total": 0.6,
+      "segundos_por_celda_y_origen": 0.003
+    },
+    {
+      "modelo": "naive",
+      "enlace": "UL",
+      "celdas": 1606,
+      "origenes": 6,
+      "segundos_total": 0.0,
+      "segundos_por_origen": 0.0,
+      "minutos_total": 0.0,
+      "segundos_por_celda_y_origen": 0.0
+    },
+    {
+      "modelo": "lineal",
+      "enlace": "UL",
+      "celdas": 1606,
+      "origenes": 6,
+      "segundos_total": 11.8,
+      "segundos_por_origen": 2.0,
+      "minutos_total": 0.2,
+      "segundos_por_celda_y_origen": 0.001
+    },
+    {
+      "modelo": "prophet",
+      "enlace": "UL",
+      "celdas": 1606,
+      "origenes": 6,
+      "segundos_total": 1781.1,
+      "segundos_por_origen": 296.9,
+      "minutos_total": 29.7,
+      "segundos_por_celda_y_origen": 0.185
+    },
+    {
+      "modelo": "xgboost",
+      "enlace": "UL",
+      "celdas": 1606,
+      "origenes": 6,
+      "segundos_total": 26.9,
+      "segundos_por_origen": 4.5,
+      "minutos_total": 0.4,
+      "segundos_por_celda_y_origen": 0.003
+    }
+  ],
+  "versiones": {
+    "python": "3.14.3",
+    "pandas": "3.1.0",
+    "numpy": "2.5.4",
+    "sklearn": "1.9.1",
+    "prophet": "1.5.0",
+    "xgboost": "3.4.1",
+    "optuna": "5.0.0",
+    "shap": "0.54.1",
+    "neuralforecast": "3.3.0",
+    "torch": "2.15.0+cpu",
+    "mlflow": "3.18.0",
+    "matplotlib": "3.11.2",
+    "scipy": "1.18.1"
+  }
+}
