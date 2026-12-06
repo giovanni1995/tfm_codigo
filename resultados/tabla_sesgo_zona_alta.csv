@@ -1,0 +1,8 @@
+modelo,n_valores,sesgo_medio,sesgo_mediano,pct_infravalorados,pct_real_>80_y_pred_<=80
+Ingenuo estacional,39868,-6.64,-3.62,64.35,34.71
+Regresión lineal,39868,-6.42,-3.98,68.45,35.44
+Prophet,39868,-6.19,-3.82,68.69,34.7
+XGBoost,39868,-6.05,-3.76,69.0,35.04
+TCN,39868,-8.11,-5.7,71.02,40.92
+PatchTST,39868,-7.05,-4.71,72.56,36.8
+Combinación,39868,-6.12,-3.85,69.89,34.74

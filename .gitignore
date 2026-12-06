@@ -15,3 +15,8 @@ datos/
 predicciones/
 mlruns/
 !resultados/*.csv
+
+_obsoletos/
+
+# Respaldo de ejecuciones anteriores (no se publica)
+_respaldo*/

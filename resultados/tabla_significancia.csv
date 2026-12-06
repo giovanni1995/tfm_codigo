@@ -1,5 +1,7 @@
 modelo,referencia,celdas,MAE_medio_modelo,MAE_medio_referencia,diferencia_mediana,pct_celdas_mejor,p_valor,significativo_5pct
-combinacion,prophet,1605,4.9887,4.9557,0.0558,39.8131,0.0,True
+combinacion,prophet,1605,4.936,4.9557,0.0642,38.7539,0.0,True
 lineal,prophet,1605,5.1023,4.9557,0.0007,49.7196,0.0,True
 naive,prophet,1605,6.6844,4.9557,1.4156,3.5514,0.0,True
-xgboost,prophet,1605,5.504,4.9557,0.3791,17.5078,0.0,True
+patchtst,prophet,1605,5.0947,4.9557,0.042,42.9283,0.0,True
+tcn,prophet,1605,5.4418,4.9557,0.1788,31.3396,0.0,True
+xgboost,prophet,1605,5.3714,4.9557,0.3909,19.9377,0.0,True

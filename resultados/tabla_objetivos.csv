@@ -1,11 +1,15 @@
 modelo,horizonte,OE3_reduccion_MAE_vs_prophet_%,OE3_cumple,OE4_sensibilidad,OE4_precision,OE4_anticipacion_dias,OE4_cumple
-Ingenuo estacional,30,-34.9,False,0.25,0.412,6.5,False
-Ingenuo estacional,60,,,0.2,0.594,16.8,False
-Regresión lineal,30,-3.0,False,0.446,0.287,14.4,False
-Regresión lineal,60,,,0.4,0.409,24.0,False
-Prophet,30,,,0.411,0.258,12.6,False
-Prophet,60,,,0.347,0.268,22.6,False
-XGBoost,30,-11.1,False,0.482,0.152,12.4,False
-XGBoost,60,,,0.453,0.209,24.8,False
-Combinación,30,-0.7,False,0.446,0.25,11.4,False
-Combinación,60,,,0.442,0.35,23.7,False
+Ingenuo estacional,30,-34.9,False,0.301,0.54,10.2,False
+Ingenuo estacional,60,,,0.22,0.645,16.7,False
+Regresión lineal,30,-3.0,False,0.248,0.326,15.0,False
+Regresión lineal,60,,,0.225,0.441,26.5,False
+Prophet,30,,,0.283,0.317,14.5,False
+Prophet,60,,,0.236,0.384,26.3,False
+XGBoost,30,-8.4,False,0.336,0.322,12.8,False
+XGBoost,60,,,0.269,0.438,23.5,False
+TCN,30,-9.8,False,0.327,0.282,12.0,False
+TCN,60,,,0.341,0.481,25.9,False
+PatchTST,30,-2.8,False,0.212,0.5,11.4,False
+PatchTST,60,,,0.176,0.627,19.8,False
+Combinación,30,0.4,False,0.336,0.4,13.4,False
+Combinación,60,,,0.247,0.459,23.7,False

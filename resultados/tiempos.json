@@ -12,24 +12,8 @@
     "enlace": "DL",
     "celdas": 1606,
     "origenes": 6,
-    "segundos_total": 10.4,
-    "segundos_por_origen": 1.7
-  },
-  "prophet_DL": {
-    "modelo": "prophet",
-    "enlace": "DL",
-    "celdas": 1606,
-    "origenes": 6,
-    "segundos_total": 3755.9,
-    "segundos_por_origen": 626.0
-  },
-  "xgboost_DL": {
-    "modelo": "xgboost",
-    "enlace": "DL",
-    "celdas": 1606,
-    "origenes": 6,
-    "segundos_total": 34.1,
-    "segundos_por_origen": 5.7
+    "segundos_total": 10.8,
+    "segundos_por_origen": 1.8
   },
   "naive_UL": {
     "modelo": "naive",
@@ -44,23 +28,71 @@
     "enlace": "UL",
     "celdas": 1606,
     "origenes": 6,
-    "segundos_total": 9.6,
-    "segundos_por_origen": 1.6
+    "segundos_total": 10.5,
+    "segundos_por_origen": 1.7
+  },
+  "prophet_DL": {
+    "modelo": "prophet",
+    "enlace": "DL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 2464.4,
+    "segundos_por_origen": 410.7
   },
   "prophet_UL": {
     "modelo": "prophet",
     "enlace": "UL",
     "celdas": 1606,
     "origenes": 6,
-    "segundos_total": 1968.5,
-    "segundos_por_origen": 328.1
+    "segundos_total": 2445.2,
+    "segundos_por_origen": 407.5
+  },
+  "xgboost_DL": {
+    "modelo": "xgboost",
+    "enlace": "DL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 30.8,
+    "segundos_por_origen": 5.1
   },
   "xgboost_UL": {
     "modelo": "xgboost",
     "enlace": "UL",
     "celdas": 1606,
     "origenes": 6,
-    "segundos_total": 28.4,
-    "segundos_por_origen": 4.7
+    "segundos_total": 19.6,
+    "segundos_por_origen": 3.3
+  },
+  "tcn_DL": {
+    "modelo": "tcn",
+    "enlace": "DL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 128.0,
+    "segundos_por_origen": 21.3
+  },
+  "tcn_UL": {
+    "modelo": "tcn",
+    "enlace": "UL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 141.5,
+    "segundos_por_origen": 23.6
+  },
+  "patchtst_DL": {
+    "modelo": "patchtst",
+    "enlace": "DL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 171.2,
+    "segundos_por_origen": 28.5
+  },
+  "patchtst_UL": {
+    "modelo": "patchtst",
+    "enlace": "UL",
+    "celdas": 1606,
+    "origenes": 6,
+    "segundos_total": 210.5,
+    "segundos_por_origen": 35.1
   }
 }

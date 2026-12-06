@@ -1,0 +1,4 @@
+Conjunto,Fechas,Días,Celdas con datos,Valores reales,Valores rellenados,Episodios planificación,Episodios acción inmediata,Celdas con algún episodio,Uso,Orígenes a 30 días,Orígenes a 60 días
+Entrenamiento,01/01/2025 a 30/09/2025,273,1582,420275,11584,4,5,4,Ajuste de los modelos,0,0
+Validación,01/10/2025 a 31/12/2025,92,1606,146677,110,37,53,63,Hiperparámetros (Optuna) y calibración del umbral,3,2
+Prueba,01/01/2026 a 30/06/2026,181,1605,289896,534,68,45,82,Evaluación final (origen móvil),6,5

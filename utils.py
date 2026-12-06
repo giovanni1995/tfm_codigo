@@ -15,6 +15,9 @@ Contenido
     6. Reglas de alerta y episodios
     7. Métricas de error (MAE, RMSE, MASE) y de alertas (Tabla 3)
     8. Gráficas
+    9. Objetivos, figuras comparativas y reproducibilidad
+   10. Revisión del director (dic. 2026): reglas con nombre, calibración en validación,
+       figuras nuevas, explicabilidad de todos los modelos, regímenes y esquema final
 """
 from __future__ import annotations
 
@@ -43,10 +46,11 @@ CAMBIO_NIVEL = pd.Timestamp("2025-10-14")  # salto detectado en el EDA (apartado
 HORIZONTES = (30, 60)
 M_ESTACIONAL = 7                           # periodo semanal (MASE e ingenuo)
 
-# Reglas de alerta de CNT EP (apartado 3.3.1)
-UMBRALES = {"DL": {"planificacion": 70, "accion": 85},
+# Reglas de alerta usadas en el TFM (apartado 3.3.1): adaptación de las de CNT EP, que fija la roja en el 85 %
+UMBRALES = {"DL": {"planificacion": 70, "accion": 80},
             "UL": {"planificacion": 60, "accion": 75}}
 DIAS_REGLA = {"planificacion": 30, "accion": 15}
+TIPO_DIAS = "días"   # la celda de días laborables del notebook lo cambia a "días laborables"
 PENDIENTE_MIN = 5.0                        # p.p. por mes (solo alerta de planificación)
 ALERTAS = ("planificacion", "accion")
 GRACIA = 7      # días bajo el umbral que no cierran una alerta activa (pendiente de decidir)
@@ -92,6 +96,14 @@ def origenes(h: int) -> list[pd.Timestamp]:
     completo cae dentro del periodo de prueba (6 orígenes a 30 días, 5 a 60)."""
     todos = pd.date_range(FIN_VAL, FIN, freq="ME")
     return [t for t in todos if t + pd.Timedelta(days=h) <= FIN]
+
+
+def origenes_validacion(h: int) -> list[pd.Timestamp]:
+    """Orígenes dentro del periodo de validación (fin de mes desde el 30/09/2025) cuyo horizonte
+    completo cae dentro de la validación: 30/09, 31/10 y 30/11 a 30 días; 30/09 y 31/10 a 60.
+    Sirven para tomar decisiones (calibración del umbral) sin mirar nunca la prueba."""
+    todos = pd.date_range(FIN_TRAIN, FIN_VAL, freq="ME")
+    return [t for t in todos if t + pd.Timedelta(days=h) <= FIN_VAL]
 
 
 def conjunto(fecha: pd.Timestamp) -> str:
@@ -435,21 +447,27 @@ MODELOS_REFERENCIA = {"naive": naive_estacional, "lineal": regresion_lineal, "pr
 # =============================================================================
 # 5. VALIDACIÓN DE ORIGEN MÓVIL (walk-forward)
 # =============================================================================
-def walk_forward(Y: pd.DataFrame, modelo, nombre: str, enlace: str = "DL") -> pd.DataFrame:
-    """En cada origen t0 se reentrena con toda la historia hasta t0 y se predice el horizonte
-    más largo posible; el horizonte de 30 días son los 30 primeros días de esa predicción.
+def walk_forward(Y: pd.DataFrame, modelo, nombre: str, enlace: str = "DL",
+                 periodo: str = "prueba") -> pd.DataFrame:
+    """En cada origen t0 se reentrena con toda la historia hasta t0 (ventana expansiva) y se
+    predice el horizonte más largo posible; el horizonte de 30 días son los 30 primeros días
+    de esa predicción.
+
+    periodo = "prueba"     → orígenes de prueba (dic. 2025 a may. 2026), los de la evaluación.
+    periodo = "validacion" → orígenes de validación (sep. a nov. 2025), para la calibración.
 
     Devuelve el formato común de predicciones:
         modelo, enlace, celda, origen, fecha, horizonte, y_pred
     """
+    lista = origenes if periodo == "prueba" else origenes_validacion
     filas, segundos = [], []
-    for t0 in origenes(min(HORIZONTES)):
-        h_max = max(h for h in HORIZONTES if t0 in origenes(h))
+    for t0 in lista(min(HORIZONTES)):
+        h_max = max(h for h in HORIZONTES if t0 in lista(h))
         t = time.time()
         P = modelo(Y.loc[:t0], h_max)
         segundos.append(time.time() - t)
         for h in HORIZONTES:
-            if t0 not in origenes(h):
+            if t0 not in lista(h):
                 continue
             larga = P.iloc[:h].stack().rename("y_pred").reset_index()
             larga.columns = ["fecha", "celda", "y_pred"]
@@ -459,7 +477,8 @@ def walk_forward(Y: pd.DataFrame, modelo, nombre: str, enlace: str = "DL") -> pd
     out = pd.concat(filas, ignore_index=True)
     out.insert(0, "enlace", enlace)
     out.insert(0, "modelo", nombre)
-    registrar_tiempo(nombre, enlace, segundos, Y.shape[1])
+    if periodo == "prueba":                       # el coste del 4.7 se mide con los orígenes de prueba
+        registrar_tiempo(nombre, enlace, segundos, Y.shape[1])
     return out[["modelo", "enlace", "celda", "origen", "fecha", "horizonte", "y_pred"]]
 
 
@@ -509,13 +528,35 @@ SEMILLA = 42
 # ---------------------------------------------------------------- XGBoost
 LAGS = (1, 7, 14, 28)
 VENTANAS = (7, 14, 30)
-VARIABLES_XGB = ([f"rezago_{l}" for l in LAGS] + [f"media_{w}" for w in VENTANAS] +
-                 [f"desv_{w}" for w in VENTANAS] + ["dia_semana", "feriado", "cambio_nivel"])
+CALENDARIO_XGB = ["dia_semana", "feriado", "cambio_nivel"]
+# Normalización por el nivel reciente de cada celda (equivalente a la normalización por ventana
+# y a RevIN de las redes, Kim et al., 2022): los rezagos, las medias y la variable objetivo se
+# expresan como diferencia respecto a la media de los últimos XGB_VENTANA_NIVEL días. Así un mismo
+# árbol sirve para celdas al 10 % y al 90 %, y en la predicción recursiva el modelo, cuando duda,
+# vuelve al nivel reciente de la celda y no a la media de toda la red.
+XGB_NORMALIZAR = True
+XGB_VENTANA_NIVEL = 7
 XGB_PARAMS = {"n_estimators": 400, "max_depth": 6, "learning_rate": 0.05,
               "subsample": 0.8, "colsample_bytree": 0.8, "min_child_weight": 5}
 XGB_DIAS_ENTRENO = None       # None = toda la historia; un número = solo los últimos N días (más rápido)
 XGB_PARADA_TEMPRANA = 50      # rondas sin mejorar en los últimos 28 días antes de parar (None = sin parada temprana)
 DIAS_VALIDACION_INTERNA = 28
+
+
+def nombres_xgb(normalizar: bool | None = None) -> list[str]:
+    """Nombres de las variables de XGBoost, en el orden en que entran al modelo.
+    Con normalización, rezagos y medias llevan el sufijo _rel (diferencia respecto al nivel)
+    y el propio nivel entra como una variable más."""
+    normalizar = XGB_NORMALIZAR if normalizar is None else normalizar
+    if not normalizar:
+        return ([f"rezago_{l}" for l in LAGS] + [f"media_{w}" for w in VENTANAS] +
+                [f"desv_{w}" for w in VENTANAS] + CALENDARIO_XGB)
+    return ([f"rezago_{l}_rel" for l in LAGS] +
+            [f"media_{w}_rel" for w in VENTANAS if w != XGB_VENTANA_NIVEL] +
+            [f"desv_{w}" for w in VENTANAS] + [f"nivel_{XGB_VENTANA_NIVEL}"] + CALENDARIO_XGB)
+
+
+VARIABLES_XGB = nombres_xgb()
 
 
 def _calendario(fechas: pd.DatetimeIndex) -> np.ndarray:
@@ -524,29 +565,45 @@ def _calendario(fechas: pd.DatetimeIndex) -> np.ndarray:
                             (fechas >= CAMBIO_NIVEL).astype(float)])
 
 
-def variables_xgb(Y_hist: pd.DataFrame, dias: int | None = None):
+def _relativos(b: dict, nivel):
+    """Pasa rezagos y medias a diferencias respecto al nivel. Sirve igual para DataFrames
+    (entrenamiento) que para vectores (predicción recursiva)."""
+    out = {f"rezago_{l}_rel": b[f"rezago_{l}"] - nivel for l in LAGS}
+    out.update({f"media_{w}_rel": b[f"media_{w}"] - nivel for w in VENTANAS if w != XGB_VENTANA_NIVEL})
+    out.update({f"desv_{w}": b[f"desv_{w}"] for w in VENTANAS})
+    out[f"nivel_{XGB_VENTANA_NIVEL}"] = nivel
+    return out
+
+
+def variables_xgb(Y_hist: pd.DataFrame, dias: int | None = None, normalizar: bool | None = None):
     """Construye la tabla de entrenamiento de XGBoost (Chen & Guestrin, 2016): una fila por
     celda y día, con los rezagos, las medias y desviaciones móviles de los días anteriores
-    y las variables de calendario. Devuelve (X, y)."""
+    y las variables de calendario. Devuelve (X, y). Con normalización, y = valor − nivel."""
+    normalizar = XGB_NORMALIZAR if normalizar is None else normalizar
     M = Y_hist
-    bloques = {f"rezago_{l}": M.shift(l) for l in LAGS}
     previo = M.shift(1)
+    bloques = {f"rezago_{l}": M.shift(l) for l in LAGS}
     for w in VENTANAS:
         bloques[f"media_{w}"] = previo.rolling(w, min_periods=1).mean()
         bloques[f"desv_{w}"] = previo.rolling(w, min_periods=1).std(ddof=0)
+    objetivo = M
+    if normalizar:
+        nivel = bloques[f"media_{XGB_VENTANA_NIVEL}"]
+        bloques = _relativos(bloques, nivel)
+        objetivo = M - nivel
     if dias is not None:
-        M = M.iloc[-dias:]
+        objetivo = objetivo.iloc[-dias:]
         bloques = {k: v.iloc[-dias:] for k, v in bloques.items()}
-    T, N = M.shape
-    cal = _calendario(M.index)
+    T, N = objetivo.shape
+    cal = _calendario(objetivo.index)
     X = pd.DataFrame({k: v.values.ravel() for k, v in bloques.items()})
-    X["dia_semana"] = np.repeat(cal[:, 0], N)
-    X["feriado"] = np.repeat(cal[:, 1], N)
-    X["cambio_nivel"] = np.repeat(cal[:, 2], N)
-    y = M.values.ravel()
-    ok = ~np.isnan(y) & X["rezago_1"].notna().values
+    for i, nombre in enumerate(CALENDARIO_XGB):
+        X[nombre] = np.repeat(cal[:, i], N)
+    y = objetivo.values.ravel()
+    clave = "rezago_1_rel" if normalizar else "rezago_1"
+    ok = ~np.isnan(y) & X[clave].notna().values
     dia = np.repeat(np.arange(T), N)[ok]
-    X = X.loc[ok, VARIABLES_XGB].reset_index(drop=True)
+    X = X.loc[ok, nombres_xgb(normalizar)].reset_index(drop=True)
     X.attrs["dia"] = dia - dia.max()          # 0 = último día, -1 = penúltimo… (para la validación interna)
     return X, y[ok]
 
@@ -565,9 +622,11 @@ def _regresor_xgb(params: dict):
                                              random_state=SEMILLA)
 
 
-def entrenar_xgboost(Y_hist: pd.DataFrame, params: dict | None = None, dias: int | None = None):
+def entrenar_xgboost(Y_hist: pd.DataFrame, params: dict | None = None, dias: int | None = None,
+                     normalizar: bool | None = None):
     """Entrena un único modelo global para todas las celdas. Devuelve (modelo, X)."""
-    X, y = variables_xgb(Y_hist, dias if dias is not None else XGB_DIAS_ENTRENO)
+    normalizar = XGB_NORMALIZAR if normalizar is None else normalizar
+    X, y = variables_xgb(Y_hist, dias if dias is not None else XGB_DIAS_ENTRENO, normalizar)
     modelo = _regresor_xgb({**XGB_PARAMS, **(params or {})})
     if XGB_PARADA_TEMPRANA and type(modelo).__name__ == "XGBRegressor":
         # Parada temprana: los últimos 28 días de la historia sirven para decidir cuándo dejar de
@@ -576,11 +635,14 @@ def entrenar_xgboost(Y_hist: pd.DataFrame, params: dict | None = None, dias: int
         modelo.fit(X[~val], y[~val], eval_set=[(X[val], y[val])], verbose=False)
     else:
         modelo.fit(X, y)
+    modelo.normalizar_tfm = normalizar        # la predicción recursiva necesita saber cómo se entrenó
     return modelo, X
 
 
 def predecir_recursivo(modelo, Y_hist: pd.DataFrame, h: int) -> pd.DataFrame:
     """Predicción recursiva: cada día predicho se usa como entrada para predecir el siguiente."""
+    normalizar = getattr(modelo, "normalizar_tfm", False)
+    nombres = nombres_xgb(normalizar)
     fut = _fechas_futuras(Y_hist, h)
     cal = _calendario(fut)
     memoria = max(max(LAGS), max(VENTANAS))
@@ -589,17 +651,24 @@ def predecir_recursivo(modelo, Y_hist: pd.DataFrame, h: int) -> pd.DataFrame:
         warnings.simplefilter("ignore", category=RuntimeWarning)       # celdas sin datos en una ventana
         for k in range(h):
             t = memoria + k
-            cols = [buf[t - l] for l in LAGS]
-            cols += [np.nanmean(buf[t - w:t], axis=0) for w in VENTANAS]
-            cols += [np.nanstd(buf[t - w:t], axis=0) for w in VENTANAS]
-            cols += [np.full(buf.shape[1], c) for c in cal[k]]
-            X = pd.DataFrame(np.column_stack(cols), columns=VARIABLES_XGB)
-            buf[t] = np.clip(modelo.predict(X), 0, 100)
+            b = {f"rezago_{l}": buf[t - l] for l in LAGS}
+            for w in VENTANAS:
+                b[f"media_{w}"] = np.nanmean(buf[t - w:t], axis=0)
+                b[f"desv_{w}"] = np.nanstd(buf[t - w:t], axis=0)
+            nivel = 0.0
+            if normalizar:
+                nivel = b[f"media_{XGB_VENTANA_NIVEL}"]
+                b = _relativos(b, nivel)
+            for i, nombre in enumerate(CALENDARIO_XGB):
+                b[nombre] = np.full(buf.shape[1], cal[k, i])
+            X = pd.DataFrame({n: b[n] for n in nombres})
+            buf[t] = np.clip(nivel + modelo.predict(X), 0, 100)
     return pd.DataFrame(buf[memoria:], index=fut, columns=Y_hist.columns)
 
 
-def xgboost_modelo(Y_hist: pd.DataFrame, h: int, params: dict | None = None) -> pd.DataFrame:
-    modelo, _ = entrenar_xgboost(Y_hist, params)
+def xgboost_modelo(Y_hist: pd.DataFrame, h: int, params: dict | None = None,
+                   normalizar: bool | None = None) -> pd.DataFrame:
+    modelo, _ = entrenar_xgboost(Y_hist, params, normalizar=normalizar)
     return predecir_recursivo(modelo, Y_hist, h)
 
 
@@ -616,9 +685,12 @@ def _mae_validacion(funcion, Y, real, h=30) -> float:
     return float(np.mean(errores))
 
 
-def optimizar_xgboost(Y, real, n_trials: int = 20, dias: int | None = 240) -> dict:
+def optimizar_xgboost(Y, real, n_trials: int = 20, dias: int | None = None,
+                      normalizar: bool | None = None) -> dict:
     """Busca los hiperparámetros de XGBoost con Optuna (Akiba et al., 2019) minimizando el MAE
-    a 30 días en los orígenes de validación. Nunca usa datos del periodo de prueba."""
+    a 30 días en los orígenes de validación. Nunca usa datos del periodo de prueba.
+    Cada prueba entrena con la misma historia que el modelo final (dias=None → XGB_DIAS_ENTRENO),
+    para que los hiperparámetros elegidos sean los que de verdad se van a usar."""
     import optuna
     optuna.logging.set_verbosity(optuna.logging.WARNING)
 
@@ -629,13 +701,43 @@ def optimizar_xgboost(Y, real, n_trials: int = 20, dias: int | None = 240) -> di
              "subsample": trial.suggest_float("subsample", 0.6, 1.0),
              "colsample_bytree": trial.suggest_float("colsample_bytree", 0.6, 1.0),
              "min_child_weight": trial.suggest_int("min_child_weight", 1, 20)}
-        f = lambda Yh, hh: predecir_recursivo(entrenar_xgboost(Yh, p, dias)[0], Yh, hh)
+        f = lambda Yh, hh: predecir_recursivo(entrenar_xgboost(Yh, p, dias, normalizar)[0], Yh, hh)
         return _mae_validacion(f, Y, real)
 
     estudio = optuna.create_study(direction="minimize", sampler=optuna.samplers.TPESampler(seed=SEMILLA))
     estudio.optimize(objetivo, n_trials=n_trials, show_progress_bar=False)
     print(f"  Mejor MAE de validación: {estudio.best_value:.3f} con {estudio.best_params}")
     return estudio.best_params
+
+
+def validar_xgboost(Y, real, params_sin_normalizar: dict, params_normalizado: dict, h: int = 30,
+                    zona: float = 60, devolver_predicciones: bool = False):
+    """Compara, SOLO en los orígenes de validación (31/10 y 30/11/2025), la primera versión de
+    XGBoost (valores absolutos) con la versión final (normalizada por el nivel de los últimos 7
+    días). Devuelve MAE, MAE y sesgo en la zona alta (valor real >= `zona` %) y nº de valores.
+    Justifica el diseño del modelo sin mirar el periodo de prueba (apartado 4.4.1, C33).
+    Con devolver_predicciones=True devuelve también las predicciones, para la figura."""
+    configuraciones = {"Sin normalizar (versión anterior)": (params_sin_normalizar, False),
+                       "Normalizado (versión final)": (params_normalizado, True)}
+    filas, preds = [], {}
+    for nombre, (p, normalizar) in configuraciones.items():
+        for t0 in ORIGENES_VALIDACION:
+            Yh = Y.loc[:t0]
+            P = predecir_recursivo(entrenar_xgboost(Yh, p, normalizar=normalizar)[0], Yh, h)
+            preds[(nombre, t0)] = P
+            R = Y.loc[P.index, P.columns].where(real.loc[P.index, P.columns]).values
+            e = P.values - R
+            z = R >= zona
+            filas.append({"versión": nombre, "origen": t0.date(),
+                          "suma_ae": np.nansum(np.abs(e)), "n": int(np.isfinite(e).sum()),
+                          "suma_ae_z": np.nansum(np.abs(e[z])), "suma_e_z": np.nansum(e[z]),
+                          "n_z": int(np.isfinite(e[z]).sum())})
+    d = pd.DataFrame(filas).groupby("versión", sort=False).sum(numeric_only=True)
+    tabla = pd.DataFrame({"MAE": d.suma_ae / d.n,
+                          f"MAE_zona_{zona:.0f}": d.suma_ae_z / d.n_z,
+                          f"sesgo_zona_{zona:.0f}": d.suma_e_z / d.n_z,
+                          "n_valores": d.n}).round(3)
+    return (tabla, preds) if devolver_predicciones else tabla
 
 
 def shap_xgboost(modelo, X: pd.DataFrame, n: int = 5000, ruta=None):
@@ -673,43 +775,57 @@ def neural_modelo(arquitectura: str, params: dict | None = None):
     entrada se normaliza por separado (scaler_type='standard'), así que no se usa información
     del futuro para normalizar."""
     def f(Y_hist: pd.DataFrame, h: int) -> pd.DataFrame:
-        from neuralforecast import NeuralForecast
-        from neuralforecast.models import TCN, PatchTST
-        logging.getLogger("pytorch_lightning").setLevel(logging.ERROR)
-        logging.getLogger("lightning.pytorch").setLevel(logging.ERROR)
-        df = (Y_hist.stack().rename("y").reset_index()
-              .rename(columns={"level_0": "ds", "fecha": "ds", "celda": "unique_id"}))
-        df.columns = ["ds", "unique_id", "y"]
-        df = df.dropna(subset=["y"])[["unique_id", "ds", "y"]]
-        p = {**NEURAL_PARAMS[arquitectura], **(params or {})}
-        clase = {"tcn": TCN, "patchtst": PatchTST}[arquitectura]
-        base = dict(h=h, scaler_type="standard", random_seed=SEMILLA, start_padding_enabled=True,
-                    enable_progress_bar=False, enable_model_summary=False, **p)
-        try:
-            modelo = clase(**base, **NEURAL_ENTRENAMIENTO)
-            usar_validacion = True
-        except TypeError:          # versión de neuralforecast sin alguno de estos argumentos
-            warnings.warn("neuralforecast no admite parada temprana/decaimiento: se entrena sin ellos.")
-            modelo, usar_validacion = clase(**base), False
-        # Celdas que entraron en servicio durante el periodo (p. ej., oct. 2025) tienen poca historia:
-        # el modelo global se entrena solo con las celdas que tienen al menos una ventana de entrada
-        # más los días de validación interna, y después se predicen todas las celdas (a las cortas
-        # se les rellena el inicio de la ventana con start_padding_enabled).
-        largo = df.groupby("unique_id").size()
-        minimo = p["input_size"] + (h if usar_validacion else 0)
-        df_fit = df[df["unique_id"].isin(largo[largo >= minimo].index)]
-        nf = NeuralForecast(models=[modelo], freq="D")
-        if usar_validacion:
-            nf.fit(df=df_fit, val_size=h)  # los últimos h días de la historia, solo para la parada temprana
-        else:
-            nf.fit(df=df_fit)
-        fc = nf.predict(df=df)
-        if "unique_id" not in fc.columns:
-            fc = fc.reset_index()
-        col = [c for c in fc.columns if c not in ("unique_id", "ds", "index")][0]
-        P = fc.pivot(index="ds", columns="unique_id", values=col)
-        return P.reindex(index=_fechas_futuras(Y_hist, h), columns=Y_hist.columns).clip(0, 100)
+        nf, df = ajustar_neural(arquitectura, params, Y_hist, h)
+        return predecir_neural(nf, df, Y_hist, h)
     return f
+
+
+def ajustar_neural(arquitectura: str, params: dict | None, Y_hist: pd.DataFrame, h: int):
+    """Entrena TCN o PatchTST con la historia hasta t0 y devuelve (nf, df), donde df es la serie
+    en formato largo de neuralforecast. Lo usan neural_modelo y la explicabilidad (C50)."""
+    from neuralforecast import NeuralForecast
+    from neuralforecast.models import TCN, PatchTST
+    logging.getLogger("pytorch_lightning").setLevel(logging.ERROR)
+    logging.getLogger("lightning.pytorch").setLevel(logging.ERROR)
+    df = (Y_hist.stack().rename("y").reset_index()
+          .rename(columns={"level_0": "ds", "fecha": "ds", "celda": "unique_id"}))
+    df.columns = ["ds", "unique_id", "y"]
+    df = df.dropna(subset=["y"])[["unique_id", "ds", "y"]]
+    p = {**NEURAL_PARAMS[arquitectura], **(params or {})}
+    clase = {"tcn": TCN, "patchtst": PatchTST}[arquitectura]
+    base = dict(h=h, scaler_type="standard", random_seed=SEMILLA, start_padding_enabled=True,
+                enable_progress_bar=False, enable_model_summary=False, **p)
+    try:
+        modelo = clase(**base, **NEURAL_ENTRENAMIENTO)
+        usar_validacion = True
+    except TypeError:          # versión de neuralforecast sin alguno de estos argumentos
+        warnings.warn("neuralforecast no admite parada temprana/decaimiento: se entrena sin ellos.")
+        modelo, usar_validacion = clase(**base), False
+    # Celdas que entraron en servicio durante el periodo (p. ej., oct. 2025) tienen poca historia:
+    # el modelo global se entrena solo con las celdas que tienen al menos una ventana de entrada
+    # más los días de validación interna, y después se predicen todas las celdas (a las cortas
+    # se les rellena el inicio de la ventana con start_padding_enabled).
+    largo = df.groupby("unique_id").size()
+    minimo = p["input_size"] + (h if usar_validacion else 0)
+    df_fit = df[df["unique_id"].isin(largo[largo >= minimo].index)]
+    if hasattr(modelo, "trainer_kwargs") and isinstance(modelo.trainer_kwargs, dict):
+        modelo.trainer_kwargs.pop("start_padding_enabled", None)
+    nf = NeuralForecast(models=[modelo], freq="D")
+    if usar_validacion:
+        nf.fit(df=df_fit, val_size=h)  # los últimos h días de la historia, solo para la parada temprana
+    else:
+        nf.fit(df=df_fit)
+    return nf, df
+
+
+def predecir_neural(nf, df: pd.DataFrame, Y_hist: pd.DataFrame, h: int) -> pd.DataFrame:
+    """Predice los h días siguientes al final de df con un modelo ya entrenado."""
+    fc = nf.predict(df=df)
+    if "unique_id" not in fc.columns:
+        fc = fc.reset_index()
+    col = [c for c in fc.columns if c not in ("unique_id", "ds", "index")][0]
+    P = fc.pivot(index="ds", columns="unique_id", values=col)
+    return P.reindex(index=_fechas_futuras(Y_hist, h), columns=Y_hist.columns).clip(0, 100)
 
 
 def optimizar_neural(arquitectura: str, Y, real, n_trials: int = 6) -> dict:
@@ -733,15 +849,18 @@ def optimizar_neural(arquitectura: str, Y, real, n_trials: int = 6) -> dict:
 
 
 def parametros(ruta: str, funcion_optimizar, optimizar: bool, por_defecto: dict) -> dict:
-    """Carga los hiperparámetros guardados; si no existen y se pide, los busca con Optuna."""
+    """Carga los hiperparámetros guardados. Si no existen (por ejemplo, en una ejecución desde
+    cero) o se pide expresamente, los busca con Optuna en la validación y los guarda.
+    `por_defecto` solo se usa si no se puede optimizar (funcion_optimizar = None)."""
     import json
     if os.path.exists(ruta) and not optimizar:
         p = json.load(open(ruta, encoding="utf-8"))
         print(f"  Hiperparámetros cargados de {ruta}: {p}")
         return p
-    if not optimizar:
+    if funcion_optimizar is None:
         print(f"  Se usan los hiperparámetros por defecto: {por_defecto}")
         return dict(por_defecto)
+    print(f"  Buscando hiperparámetros con Optuna (se guardarán en {ruta})…")
     p = funcion_optimizar()
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
     json.dump(p, open(ruta, "w", encoding="utf-8"), indent=2)
@@ -820,6 +939,7 @@ def episodios(Y: pd.DataFrame, enlace: str = "DL") -> pd.DataFrame:
         for t, j in zip(*np.nonzero(inicio)):
             filas.append((enlace, a, Y.columns[j], Y.index[t]))
     E = pd.DataFrame(filas, columns=["enlace", "alerta", "celda", "fecha"])
+    E["fecha"] = pd.to_datetime(E["fecha"])
     E["conjunto"] = E.fecha.map(conjunto)
     return E
 
@@ -829,7 +949,7 @@ def tabla_episodios(E: pd.DataFrame) -> pd.DataFrame:
          .reset_index())
     t["valor"] = t.ep.astype(str) + " (" + t.celdas.astype(str) + ")"
     out = t.pivot_table(index=["enlace", "alerta"], columns="conjunto", values="valor", aggfunc="first").fillna("0")
-    return out.reindex(columns=["entrenamiento", "validación", "prueba"])
+    return out.reindex(columns=["entrenamiento", "validación", "prueba"]).fillna("0")
 
 
 # =============================================================================
@@ -985,7 +1105,7 @@ def fig_distribucion(Y, ruta=None):
     med = Y.median()
     fig, ax = plt.subplots(figsize=(5.6, 2.8))
     ax.hist(med.values, bins=np.arange(0, 101, 5), color=COL["DL"], edgecolor="white", linewidth=1)
-    for u in (70, 85):
+    for u in (UMBRALES["DL"]["planificacion"], UMBRALES["DL"]["accion"]):
         ax.axvline(u, color=TXT2, lw=.9, ls="--")
         ax.text(u + 1, ax.get_ylim()[1] * .9, f"{u} %", color=TXT2, fontsize=8)
     ax.set_xlabel("Mediana de la utilización diaria de PRB DL por celda (%)"); ax.set_ylabel("Número de celdas")
@@ -1024,7 +1144,8 @@ def fig_episodios_mes(E, ruta=None):
     T = E[(E.conjunto == "prueba") & (E.enlace == "DL")]
     mes = T.groupby([T.fecha.dt.month, "alerta"]).size().unstack(fill_value=0).reindex(range(1, 7), fill_value=0)
     fig, ax = plt.subplots(figsize=(5.6, 2.8)); w = .38; x = np.arange(6)
-    for k, (a, lab) in enumerate((("planificacion", "Planificación (>70 %, 30 días)"), ("accion", "Acción inmediata (>85 %, 15 días)"))):
+    etiquetas = [(a, f"{NOMBRE_ALERTA[a]} (>{UMBRALES['DL'][a]} %, {DIAS_REGLA[a]} {TIPO_DIAS})") for a in ALERTAS]
+    for k, (a, lab) in enumerate(etiquetas):
         ax.bar(x + (k - .5) * (w + .02), mes.get(a, pd.Series(0, index=mes.index)).values, w, color=COL[a], label=lab)
     ax.set_xticks(x, ["Ene", "Feb", "Mar", "Abr", "May", "Jun"]); ax.set_ylabel("Episodios nuevos (DL)")
     ax.grid(axis="x", visible=False); ax.legend(frameon=False, fontsize=8, loc="upper left"); ax.set_ylim(0, mes.values.max() * 1.35)
@@ -1033,9 +1154,11 @@ def fig_episodios_mes(E, ruta=None):
 
 
 def fig_alarma(Y, pred, celda, origen, horizonte=30, enlace="DL", alerta="accion",
-               modelos=("naive", "lineal", "prophet"), dias_hist=60, ruta=None):
+               modelos=("naive", "lineal", "prophet"), dias_hist=14, ruta=None):
     """Gráfica de la alarma: cuándo predice cada modelo la alerta frente a cuándo ocurre.
-    La leyenda indica, para cada modelo, la fecha en que activaría la alerta y su desfase."""
+    La leyenda indica, para cada modelo, la fecha en que activaría la alerta y su desfase.
+    Muestra solo las dos últimas semanas de historia y el horizonte de prueba (C49), con la
+    leyenda a la derecha, fuera del gráfico."""
     origen = pd.Timestamp(origen)
     u, n, pend = UMBRALES[enlace][alerta], DIAS_REGLA[alerta], alerta == "planificacion"
     H = Y.loc[:origen, [celda]]
@@ -1046,16 +1169,16 @@ def fig_alarma(Y, pred, celda, origen, horizonte=30, enlace="DL", alerta="accion
         A = alerta_activa(np.vstack([H.values, futuro.reshape(-1, 1)]), u, n, pend)[i0 + 1:, 0]
         return R.index[A.argmax()] if A.any() else None
 
-    fig, ax = plt.subplots(figsize=(7.4, 3.8))
+    fig, ax = plt.subplots(figsize=(9.6, 3.6))
     hh = H.iloc[-dias_hist:]
     fr = fecha_alerta(R[celda].values)
     ax.plot(hh.index, hh[celda], color=COL["real"], lw=1.2, label="Histórico real")
     etiqueta_real = "Real (no visto por los modelos)" + (f" · alerta {fr:%d/%m}, {(fr - origen).days} días tras t₀" if fr is not None else " · sin alerta")
     ax.plot(R.index, R[celda], color=COL["real"], lw=1.2, ls="--", label=etiqueta_real)
     ax.axhline(u, color=COL[alerta], lw=1, ls=":")
-    ax.text(hh.index[0], u + 1.5, f"Umbral {u} % ({NOMBRE_ALERTA[alerta].lower()})", color=COL[alerta], fontsize=8, va="bottom")
+    ax.text(hh.index[0], u + 1, f"Umbral {u} % ({NOMBRE_ALERTA[alerta].lower()})", color=COL[alerta], fontsize=8, va="bottom")
     ax.axvline(origen, color=TXT2, lw=.8)
-    ax.text(origen, 2, " origen (t₀)", color=TXT2, fontsize=8, va="bottom")
+    ax.text(origen, 0.02, " origen (t₀)", color=TXT2, fontsize=8, va="bottom", transform=ax.get_xaxis_transform())
     if fr is not None:
         ax.axvline(fr, color=COL["real"], lw=1.6)
     for mod in modelos:
@@ -1071,9 +1194,14 @@ def fig_alarma(Y, pred, celda, origen, horizonte=30, enlace="DL", alerta="accion
         else:
             nombre += " · sin alerta" + (" (no detectada)" if fr is not None else "")
         ax.plot(g.index, g.values, color=COL[mod], lw=1.4, label=nombre)
-    ax.set_ylim(0, 105); ax.set_ylabel(f"Utilización de PRB {enlace} (%)")
+    valores = np.concatenate([hh[celda].values, R[celda].values])
+    abajo = max(0, np.floor((np.nanmin(valores) - 15) / 10) * 10)
+    ax.set_ylim(abajo, 105); ax.set_ylabel(f"Utilización de PRB {enlace} (%)")
+    ax.set_xlim(hh.index[0], R.index[-1] + pd.Timedelta(days=1))
+    ax.axvspan(origen, R.index[-1] + pd.Timedelta(days=1), color="#f1f0ec", zorder=0, lw=0)
+    ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=0))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
-    ax.legend(frameon=False, fontsize=7.5, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2)
+    ax.legend(frameon=False, fontsize=7.5, loc="center left", bbox_to_anchor=(1.01, 0.5))
     if ruta: guardar(fig, ruta)
     return fig
 
@@ -1228,3 +1356,636 @@ def registrar_mlflow(tabla_error: pd.DataFrame, tabla_alertas: pd.DataFrame, par
         print(f"Para verlo: mlflow ui --backend-store-uri {uri}")
     except Exception as ex:          # el registro es auxiliar: nunca debe parar el notebook
         print(f"No se pudo registrar en MLflow ({type(ex).__name__}: {ex}). Los resultados ya están guardados en resultados/.")
+
+
+# =============================================================================
+# 10. REVISIÓN DEL DIRECTOR (diciembre de 2026)
+#     Reglas de alerta con nombre (C20), calibración del umbral en validación (C57-C59),
+#     figuras nuevas (C21, C33, C47, C49, C56), explicabilidad de todos los modelos (C50),
+#     error por régimen de carga (C54) y esquema final del conjunto de datos (C22).
+# =============================================================================
+
+# ---------------------------------------------------------------- 10.1 Reglas de alerta con nombre
+alerta_activa_naturales = alerta_activa          # regla original: cuentan todos los días
+
+
+def _laborables(T: int) -> np.ndarray:
+    """True en los días laborables (lunes a viernes que no son feriado). Las matrices que reciben
+    las reglas empiezan siempre el primer día del estudio (INI), por eso basta con T."""
+    fechas = pd.date_range(INI, periods=T, freq="D")
+    return np.asarray((fechas.day_of_week < 5) & ~fechas.isin(FERIADOS.ds))
+
+
+def _pendiente_laborables(V: np.ndarray, n: int, lab: np.ndarray) -> np.ndarray:
+    """Pendiente (p.p./día) de la recta de mínimos cuadrados sobre los n últimos días laborables,
+    usando la fecha real de cada día como eje x."""
+    T, N = V.shape
+    idx = np.nonzero(lab)[0]
+    Yl = np.nan_to_num(V[idx])
+    t = idx.astype(float)[:, None]
+
+    def acum(a):
+        c = np.cumsum(a, axis=0).astype(float)
+        s = c.copy()
+        s[n:] = c[n:] - c[:-n]
+        s[:n - 1] = np.nan
+        return s
+
+    sy, sty = acum(Yl), acum(t * Yl)
+    st, stt = acum(np.broadcast_to(t, Yl.shape)), acum(np.broadcast_to(t * t, Yl.shape))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        b = (n * sty - st * sy) / (n * stt - st ** 2)
+    out = np.full((T, N), np.nan)
+    out[idx] = b
+    return out
+
+
+def alerta_activa_laborables(V: np.ndarray, umbral: float, dias: int, pendiente: bool,
+                             gracia: int | None = None) -> np.ndarray:
+    """Igual que alerta_activa, pero los fines de semana y feriados son neutros: no cuentan para
+    la racha ni la interrumpen (la carga de referencia se mide en días laborables, ITU-T E.500)."""
+    gracia = GRACIA if gracia is None else gracia
+    T, N = V.shape
+    lab = _laborables(T)
+    sobre = np.nan_to_num(V, nan=-1) > umbral
+    racha = np.zeros((T, N), dtype=int)
+    for t in range(T):
+        previa = racha[t - 1] if t else np.zeros(N, dtype=int)
+        racha[t] = np.where(sobre[t], previa + 1, 0) if lab[t] else previa
+    regla = (racha >= dias) & lab[:, None]
+    if pendiente:
+        regla &= _pendiente_laborables(V, dias, lab) * 30 > PENDIENTE_MIN
+    activa = np.zeros((T, N), dtype=bool)
+    bajo = np.zeros(N, dtype=int)
+    for t in range(T):
+        previa = activa[t - 1] if t else np.zeros(N, dtype=bool)
+        if lab[t]:
+            bajo = np.where(previa & ~sobre[t], bajo + 1, 0)
+            activa[t] = (previa & (sobre[t] | (bajo <= gracia))) | regla[t]
+        else:
+            activa[t] = previa
+    return activa
+
+
+# Las tres reglas que compara el trabajo (apartado 4.2.4). Solo cambia la alerta del enlace DL.
+REGLAS = {
+    "RL-80": {"nombre": "RL-80 · días laborables, roja 80 % (regla del trabajo)",
+              "laborables": True, "accion": 80, "dias": {"planificacion": 22, "accion": 11}},
+    "RN-80": {"nombre": "RN-80 · días naturales, roja 80 %",
+              "laborables": False, "accion": 80, "dias": {"planificacion": 30, "accion": 15}},
+    "CNT-85": {"nombre": "CNT-85 · regla original de CNT EP: días naturales, roja 85 %",
+               "laborables": False, "accion": 85, "dias": {"planificacion": 30, "accion": 15}},
+}
+REGLA_ACTUAL = "RN-80"
+
+
+def usar_regla(clave: str = "RL-80", verbose: bool = True):
+    """Activa una de las reglas de REGLAS en todo el módulo: umbral de la roja (DL), número de
+    días de cada alerta y forma de contarlos. Todas las funciones de alertas la usan."""
+    global REGLA_ACTUAL, alerta_activa, TIPO_DIAS
+    r = REGLAS[clave]
+    UMBRALES["DL"]["accion"] = r["accion"]
+    DIAS_REGLA.clear(); DIAS_REGLA.update(r["dias"])
+    alerta_activa = alerta_activa_laborables if r["laborables"] else alerta_activa_naturales
+    TIPO_DIAS = "días laborables" if r["laborables"] else "días"
+    REGLA_ACTUAL = clave
+    if verbose:
+        print(f"Regla activa: {r['nombre']}")
+        for a in ALERTAS:
+            extra = " y pendiente > 5 p.p./mes" if a == "planificacion" else ""
+            print(f"  {NOMBRE_ALERTA[a]}: > {UMBRALES['DL'][a]} % durante {DIAS_REGLA[a]} {TIPO_DIAS}{extra}")
+
+
+def sensibilidad_regla(pred: pd.DataFrame, Y: pd.DataFrame, enlace: str = "DL",
+                       reglas=("RL-80", "RN-80", "CNT-85")):
+    """Repite el etiquetado de episodios y la detección de alertas con cada regla, sin cambiar
+    las predicciones (apartado 4.2.4, Tabla de episodios por regla). Devuelve (episodios, alertas)."""
+    actual = REGLA_ACTUAL
+    filas_ep, filas_al = [], []
+    try:
+        for k in reglas:
+            usar_regla(k, verbose=False)
+            E = episodios(Y, enlace)
+            t = tabla_episodios(E).reset_index()
+            t.insert(0, "regla", k)
+            filas_ep.append(t)
+            m = metricas_alertas(casos_alerta(pred, Y, enlace)).reset_index()
+            m.insert(0, "regla", k)
+            filas_al.append(m)
+            print(f"  {REGLAS[k]['nombre']}: hecho")
+    finally:
+        usar_regla(actual, verbose=False)
+    ep = pd.concat(filas_ep, ignore_index=True)
+    ep.columns.name = None
+    return ep, pd.concat(filas_al, ignore_index=True)
+
+
+# ---------------------------------------------------------------- 10.2 Calibración del umbral (C57-C59)
+DELTAS_CAL = (-4, -2, 0, 2, 4, 6, 8, 10)     # margen δ sumado a la curva predicha (p.p.)
+TIPOS_CASO = ["acierto", "falsa_alarma", "no_detectado"]
+
+
+def casos_por_delta(pred: pd.DataFrame, Y: pd.DataFrame, enlace: str = "DL", deltas=DELTAS_CAL) -> pd.DataFrame:
+    """Casos de alerta de cada modelo al sumar a su predicción cada margen δ: ŷ' = ŷ + δ.
+    Sumar δ a la predicción equivale a comparar la predicción original con el umbral u − δ."""
+    partes = []
+    for d in deltas:
+        Pd = pred.assign(y_pred=(pred.y_pred + d).clip(0, 100))
+        partes.append(casos_alerta(Pd, Y, enlace).assign(delta=d))
+        print(f"    δ = {d:+d} p.p.: casos calculados")
+    C = pd.concat(partes, ignore_index=True)
+    C["origen"], C["fecha_real"] = pd.to_datetime(C["origen"]), pd.to_datetime(C["fecha_real"])
+    return C
+
+
+def _metricas_conteo(tp, fp, fn, dias):
+    sens = tp / (tp + fn) if tp + fn else np.nan
+    prec = tp / (tp + fp) if tp + fp else np.nan
+    f1 = 2 * tp / (2 * tp + fp + fn) if tp else 0.0
+    return sens, prec, f1, (dias / tp if tp else np.nan)
+
+
+def resumen_por_delta(C: pd.DataFrame, pred: pd.DataFrame, enlace: str = "DL") -> pd.DataFrame:
+    """Aciertos, falsas alarmas, no detectadas y métricas por modelo, horizonte, alerta y δ,
+    sumando todos los orígenes (con ceros donde no hay casos)."""
+    claves = ["modelo", "horizonte", "alerta", "delta"]
+    combos = pred[pred.enlace == enlace][["modelo", "horizonte"]].drop_duplicates()
+    deltas = sorted(C.delta.unique())
+    idx = pd.MultiIndex.from_tuples([(m, h, a, d) for m, h in combos.itertuples(index=False)
+                                     for a in ALERTAS for d in deltas], names=claves)
+    cnt = (C.groupby(claves).tipo.value_counts().unstack(fill_value=0)
+             .reindex(columns=TIPOS_CASO, fill_value=0).reindex(idx, fill_value=0))
+    cnt["dias_ant"] = (C[C.tipo == "acierto"].assign(dias=lambda x: (x.fecha_real - x.origen).dt.days)
+                       .groupby(claves).dias.sum().reindex(idx, fill_value=0))
+    cnt = cnt.reset_index()
+    cnt.columns.name = None
+    res = [_metricas_conteo(*v) for v in cnt[TIPOS_CASO + ["dias_ant"]].to_numpy(dtype=float)]
+    cnt[["sensibilidad", "precision", "F1", "anticipacion_dias"]] = pd.DataFrame(res, index=cnt.index)
+    cnt["origenes"] = cnt.apply(lambda r: pred[(pred.modelo == r.modelo) & (pred.horizonte == r.horizonte)
+                                               & (pred.enlace == enlace)].origen.nunique(), axis=1)
+    return cnt
+
+
+def elegir_delta(curva: pd.DataFrame) -> pd.DataFrame:
+    """Para cada modelo, horizonte y alerta, el δ con mayor F1 (criterio del apartado 3.3.1).
+    En caso de empate, el más cercano a 0 (la corrección más pequeña)."""
+    filas = []
+    for (m, h, a), g in curva.groupby(["modelo", "horizonte", "alerta"]):
+        g = g.assign(_f1=g.F1.fillna(0).round(6), _abs=g.delta.abs())
+        mejor = g.sort_values(["_f1", "_abs", "delta"], ascending=[False, True, True]).iloc[0]
+        filas.append({"modelo": m, "horizonte": h, "alerta": a, "delta": int(mejor.delta),
+                      "F1_validacion": mejor.F1, "sensibilidad_validacion": mejor.sensibilidad,
+                      "precision_validacion": mejor.precision})
+    return pd.DataFrame(filas)
+
+
+def calibrar_umbral(pred_val: pd.DataFrame, pred_prueba: pd.DataFrame, Y: pd.DataFrame,
+                    enlace: str = "DL", deltas=DELTAS_CAL) -> dict:
+    """Calibración del umbral de decisión SIN fuga de información (C59):
+    1. En los orígenes de VALIDACIÓN se prueban todos los δ y se elige, para cada modelo,
+       horizonte y alerta, el que da mayor F1 (curva sensibilidad-precisión de validación).
+    2. Ese δ se aplica FIJO a todos los orígenes de PRUEBA y se compara con no calibrar (δ = 0).
+    La prueba no interviene en ninguna decisión."""
+    pv, pp = pred_val[pred_val.enlace == enlace], pred_prueba[pred_prueba.enlace == enlace]
+    print("  Validación (elección de δ):")
+    curva_val = resumen_por_delta(casos_por_delta(pv, Y, enlace, deltas), pv, enlace)
+    elegidos = elegir_delta(curva_val)
+    print("  Prueba (δ fijo):")
+    usar = sorted(set(elegidos.delta) | {0})
+    curva_prueba = resumen_por_delta(casos_por_delta(pp, Y, enlace, usar), pp, enlace)
+    filas = []
+    for r in elegidos.itertuples(index=False):
+        base = curva_prueba[(curva_prueba.modelo == r.modelo) & (curva_prueba.horizonte == r.horizonte)
+                            & (curva_prueba.alerta == r.alerta)]
+        if base.empty:
+            continue
+        for version, d in (("Sin calibrar", 0), ("Calibrado", r.delta)):
+            x = base[base.delta == d].iloc[0]
+            metas = [x.sensibilidad >= METAS["sensibilidad"], x.precision >= METAS["precision"],
+                     x.anticipacion_dias >= METAS["anticipacion_dias"]]
+            filas.append({"Alerta": NOMBRE_ALERTA[r.alerta], "Horizonte": r.horizonte,
+                          "Modelo": NOMBRE_MODELO.get(r.modelo, r.modelo), "Versión": version,
+                          "δ (p.p.)": d, "Orígenes de prueba": int(x.origenes),
+                          "Anticipadas / reales": f"{int(x.acierto)} / {int(x.acierto + x.no_detectado)}",
+                          "Falsas alarmas": int(x.falsa_alarma), "Sensibilidad": x.sensibilidad,
+                          "Precisión": x.precision, "F1": x.F1, "Anticipación (días)": x.anticipacion_dias,
+                          "Metas OE4 cumplidas": f"{sum(bool(v) for v in metas)} de 3"})
+    tabla = pd.DataFrame(filas)
+    tabla["Versión"] = pd.Categorical(tabla["Versión"], ["Sin calibrar", "Calibrado"])
+    tabla = tabla.set_index(["Alerta", "Horizonte", "Modelo", "Versión"]).sort_index()
+    return {"curva_validacion": curva_val, "deltas": elegidos, "curva_prueba": curva_prueba, "tabla": tabla}
+
+
+def fig_curva_calibracion(curva: pd.DataFrame, elegidos: pd.DataFrame | None = None,
+                          titulo_periodo: str = "validación", ruta=None):
+    """Curva sensibilidad-precisión al variar δ, por alerta y horizonte. El círculo vacío marca
+    δ = 0 (sin calibrar) y el rombo, el δ elegido en validación."""
+    fig, axes = plt.subplots(2, 2, figsize=(9, 7.4), sharex=True, sharey=True)
+    for i, a in enumerate(("accion", "planificacion")):
+        for j, h in enumerate(HORIZONTES):
+            ax = axes[i, j]
+            ax.add_patch(plt.Rectangle((METAS["sensibilidad"], METAS["precision"]), 1 - METAS["sensibilidad"],
+                                       1 - METAS["precision"], color="#2e7d32", alpha=0.10, lw=0))
+            ax.plot(METAS["sensibilidad"], METAS["precision"], marker="*", ms=11, color="#2e7d32")
+            ax.annotate("Meta OE4", (METAS["sensibilidad"], METAS["precision"]), xytext=(4, -13),
+                        textcoords="offset points", fontsize=8, color="#2e7d32")
+            sub = curva[(curva.alerta == a) & (curva.horizonte == h)]
+            for m in _orden(sub.modelo.unique()):
+                s = sub[sub.modelo == m].sort_values("delta")
+                ax.plot(s.sensibilidad, s.precision, marker="o", ms=3, lw=1.3, color=COL.get(m), label=NOMBRE_MODELO[m])
+                s0 = s[s.delta == 0]
+                ax.scatter(s0.sensibilidad, s0.precision, s=55, facecolors="none", edgecolors=COL.get(m), lw=1.2)
+                if elegidos is not None:
+                    e = elegidos[(elegidos.modelo == m) & (elegidos.horizonte == h) & (elegidos.alerta == a)]
+                    if len(e):
+                        se = s[s.delta == int(e.delta.iloc[0])]
+                        ax.scatter(se.sensibilidad, se.precision, s=45, marker="D", color=COL.get(m), zorder=5)
+            ax.set_xlim(0, 1); ax.set_ylim(0, 1)
+            ax.set_title(f"{NOMBRE_ALERTA[a]} · {h} días", fontsize=10)
+            if i == 1: ax.set_xlabel("Sensibilidad")
+            if j == 0: ax.set_ylabel("Precisión")
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    manejadores, nombres = axes[0, 0].get_legend_handles_labels()
+    fig.legend(manejadores, nombres, frameon=False, fontsize=8, ncol=len(nombres), loc="lower center",
+               bbox_to_anchor=(0.5, 0.03))
+    fig.text(0.5, 0.0, f"Periodo de {titulo_periodo}. Cada punto es un margen δ (de {min(curva.delta):+d} a "
+             f"{max(curva.delta):+d} p.p.); círculo vacío: sin calibrar (δ = 0); rombo: δ elegido.",
+             ha="center", fontsize=8, color=TXT2)
+    if ruta: guardar(fig, ruta)
+    return fig
+
+
+# ---------------------------------------------------------------- 10.3 Figuras nuevas
+def fig_normalizacion_xgb(Y: pd.DataFrame, real: pd.DataFrame, preds: dict, origen=None, celda=None,
+                          zona: float = 60, dias_hist: int = 21, ruta=None):
+    """C33: en una celda cargada del periodo de validación, la serie real frente a XGBoost sin
+    normalizar y normalizado. Si no se indica celda, se toma la de mayor carga real media en el
+    horizonte (criterio objetivo, no la que mejor queda)."""
+    origen = pd.Timestamp(origen) if origen is not None else ORIGENES_VALIDACION[-1]
+    sin = preds[("Sin normalizar (versión anterior)", origen)]
+    con = preds[("Normalizado (versión final)", origen)]
+    R = Y.loc[sin.index, sin.columns]
+    if celda is None:
+        celda = R.mean().idxmax()
+    H = Y.loc[:origen, celda].iloc[-dias_hist:]
+    fig, ax = plt.subplots(figsize=(8.6, 3.4))
+    ax.plot(H.index, H.values, color=COL["real"], lw=1.2, label="Histórico real")
+    ax.plot(R.index, R[celda].values, color=COL["real"], lw=1.2, ls="--", label="Real (no visto por el modelo)")
+    ax.plot(sin.index, sin[celda].values, color="#bcbab3", lw=1.6,
+            label=f"XGBoost sin normalizar · MAE {np.nanmean(np.abs(sin[celda] - R[celda])):.1f}".replace(".", ","))
+    ax.plot(con.index, con[celda].values, color=COL["xgboost"], lw=1.6,
+            label=f"XGBoost normalizado · MAE {np.nanmean(np.abs(con[celda] - R[celda])):.1f}".replace(".", ","))
+    ax.axvline(origen, color=TXT2, lw=.8)
+    ax.text(origen, 0.02, " origen (t₀)", color=TXT2, fontsize=8, transform=ax.get_xaxis_transform())
+    ax.axvspan(origen, R.index[-1], color="#f1f0ec", zorder=0, lw=0)
+    ax.set_ylabel("Utilización de PRB DL (%)")
+    ax.set_title(f"Celda {celda} · origen {origen:%d/%m/%Y} (validación)", fontsize=9, color=TXT2)
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+    ax.legend(frameon=False, fontsize=7.5, loc="center left", bbox_to_anchor=(1.01, 0.5))
+    if ruta: guardar(fig, ruta)
+    return fig, celda
+
+
+def fig_regla_caso(Y: pd.DataFrame, celdas, ini="2025-09-15", fin="2025-11-30", enlace="DL", ruta=None):
+    """C21: compara la regla de días naturales (RN-80) con la de días laborables (RL-80) en las
+    celdas de un sitio. Sombrea fines de semana y feriados y marca dónde salta la alerta roja."""
+    celdas = [c for c in celdas if c in Y.columns]
+    if not celdas:
+        print("Ninguna de las celdas indicadas está en el conjunto de datos.")
+        return None
+    u = REGLAS["RL-80"]["accion"]
+    V = Y[celdas].values
+    A_lab = alerta_activa_laborables(V, u, REGLAS["RL-80"]["dias"]["accion"], False)
+    A_nat = alerta_activa_naturales(V, u, REGLAS["RN-80"]["dias"]["accion"], False)
+    ini, fin = pd.Timestamp(ini), pd.Timestamp(fin)
+    fechas = Y.index
+    ventana = (fechas >= ini) & (fechas <= fin)
+    lab = _laborables(len(fechas))
+    fig, axes = plt.subplots(len(celdas), 1, figsize=(8.6, 2.5 * len(celdas)), sharex=True, squeeze=False)
+    for k, c in enumerate(celdas):
+        ax = axes[k, 0]
+        for t in np.nonzero(ventana & ~lab)[0]:
+            ax.axvspan(fechas[t] - pd.Timedelta(hours=12), fechas[t] + pd.Timedelta(hours=12), color="#eceae4", lw=0, zorder=0)
+        ax.plot(fechas[ventana], V[ventana, k], color=COL["real"], lw=1.2, marker="o", ms=2.5)
+        ax.axhline(u, color=COL["accion"], lw=1, ls=":")
+        for A, etiqueta, col, y in ((A_nat, "RN-80 (días naturales)", "#8a8983", 0.08),
+                                    (A_lab, "RL-80 (días laborables)", COL["accion"], 0.16)):
+            inicio = A[:, k] & ~np.concatenate([[False], A[:-1, k]])
+            ts = [fechas[t] for t in np.nonzero(inicio)[0] if ini <= fechas[t] <= fin]
+            txt = f"{etiqueta}: alerta roja el {ts[0]:%d/%m}" if ts else f"{etiqueta}: sin alerta roja"
+            for t in ts:
+                ax.axvline(t, color=col, lw=1.6)
+            ax.text(0.01, y, txt, transform=ax.transAxes, fontsize=8, color=col)
+        ax.set_ylabel(f"{c} · PRB {enlace} (%)"); ax.set_ylim(0, 105)
+    axes[-1, 0].xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+    fig.text(0.5, -0.01, f"Sombreado: fines de semana y feriados. Línea de puntos: umbral de la alerta roja ({u} %).",
+             ha="center", fontsize=8, color=TXT2)
+    fig.tight_layout()
+    if ruta: guardar(fig, ruta)
+    return fig
+
+
+def fig_real_vs_predicho(pred: pd.DataFrame, Y: pd.DataFrame, modelos, horizonte: int = 30,
+                         pred_val: pd.DataFrame | None = None, ruta=None):
+    """C47: utilización media de todas las celdas, real frente a predicha, día a día. Arriba, la
+    prueba (un tramo por origen, a 30 días); abajo, el origen del 30/09/2025 de validación, que
+    predice octubre sin conocer el salto del 14/10 (muestra cómo fallan los modelos ante el cambio)."""
+    paneles = [("Prueba (orígenes a fin de mes, 30 días)", pred)]
+    if pred_val is not None:
+        pv = pred_val[pred_val.origen == pred_val.origen.min()]
+        paneles.append((f"Validación · origen {pd.Timestamp(pv.origen.min()):%d/%m/%Y}", pv))
+    fig, axes = plt.subplots(len(paneles), 1, figsize=(9.2, 3.2 * len(paneles)), squeeze=False)
+    for ax, (titulo, P) in zip(axes[:, 0], paneles):
+        P = P[(P.horizonte == horizonte) & (P.enlace == "DL")]
+        celdas = sorted(set(P.celda) & set(Y.columns))
+        fechas = pd.DatetimeIndex(sorted(P.fecha.unique()))
+        ini = fechas.min() - pd.Timedelta(days=14)
+        real = Y.loc[ini:fechas.max(), celdas].mean(axis=1)
+        ax.plot(real.index, real.values, color=COL["real"], lw=1.6, label="Real")
+        for m in _orden(modelos):
+            s = P[P.modelo == m].groupby("fecha").y_pred.mean()
+            if len(s):
+                ax.plot(s.index, s.values, color=COL.get(m), lw=1.1, label=NOMBRE_MODELO.get(m, m))
+        for t0 in sorted(P.origen.unique()):
+            ax.axvline(pd.Timestamp(t0), color=TXT2, lw=.6, ls=":")
+        if ini <= CAMBIO_NIVEL <= fechas.max():
+            ax.axvline(CAMBIO_NIVEL, color=COL["accion"], lw=1, ls="--")
+            ax.text(CAMBIO_NIVEL, 0.97, " 14/10/2025", color=COL["accion"], fontsize=8, va="top",
+                    transform=ax.get_xaxis_transform())
+        ax.set_title(titulo, fontsize=9, color=TXT2); ax.set_ylabel("PRB DL medio (%)")
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+    axes[0, 0].legend(frameon=False, fontsize=7.5, loc="center left", bbox_to_anchor=(1.01, 0.5))
+    fig.tight_layout()
+    if ruta: guardar(fig, ruta)
+    return fig
+
+
+def tabla_sesgo(pred: pd.DataFrame, Y: pd.DataFrame, real: pd.DataFrame, horizonte: int = 30,
+                zona: float = 60) -> pd.DataFrame:
+    """C56: error con signo (predicho − real) cuando la carga real es >= zona: media, mediana,
+    % de días infravalorados y % de días en que el error basta para no cruzar el umbral de la roja."""
+    d = _errores(pred[pred.horizonte == horizonte], Y, real)
+    z = d[d.y >= zona].assign(e=lambda x: x.y_pred - x.y)
+    u = UMBRALES["DL"]["accion"]
+    t = z.groupby("modelo").agg(n_valores=("e", "size"), sesgo_medio=("e", "mean"), sesgo_mediano=("e", "median"),
+                                pct_infravalorados=("e", lambda s: (s < 0).mean() * 100))
+    sobre = z[z.y > u]
+    t[f"pct_real_>{u}_y_pred_<={u}"] = sobre.groupby("modelo").apply(
+        lambda g: (g.y_pred <= u).mean() * 100, include_groups=False)
+    return t.reindex(_orden(t.index)).round(2)
+
+
+def fig_sesgo(pred: pd.DataFrame, Y: pd.DataFrame, real: pd.DataFrame, horizonte: int = 30,
+              zona: float = 60, ruta=None):
+    """C56: distribución del error con signo en la zona de carga alta. Los valores negativos son
+    días en que el modelo predice menos carga de la real (y por eso no cruza el umbral)."""
+    d = _errores(pred[pred.horizonte == horizonte], Y, real)
+    z = d[d.y >= zona].assign(e=lambda x: x.y_pred - x.y)
+    mods = _orden(z.modelo.unique())
+    datos = [z[z.modelo == m].e.values for m in mods]
+    fig, ax = plt.subplots(figsize=(7.4, 3.2))
+    bp = ax.boxplot(datos, showfliers=False, widths=.55, patch_artist=True, medianprops=dict(color="white", lw=1.4))
+    for caja, m in zip(bp["boxes"], mods):
+        caja.set(facecolor=COL.get(m), edgecolor=COL.get(m), alpha=.85)
+    ax.scatter(range(1, len(mods) + 1), [x.mean() for x in datos], color=COL["real"], marker="D", s=18, zorder=5,
+               label="Media (sesgo)")
+    ax.axhline(0, color=TXT2, lw=.9)
+    ax.set_xticks(range(1, len(mods) + 1), [NOMBRE_MODELO[m].replace(" ", "\n", 1) for m in mods], fontsize=7.5)
+    ax.set_ylabel(f"Predicho − real (p.p.)\ncuando el real ≥ {zona:.0f} %")
+    ax.grid(axis="x", visible=False); ax.legend(frameon=False, fontsize=8, loc="lower right")
+    if ruta: guardar(fig, ruta)
+    return fig
+
+
+# ---------------------------------------------------------------- 10.4 Explicabilidad de todos los modelos (C50)
+def prophet_componentes(Y_hist: pd.DataFrame, celda: str, changepoint_prior_scale: float = 0.05) -> pd.DataFrame:
+    """Ajusta Prophet en una celda (igual que prophet_modelo) y devuelve sus componentes sobre la
+    historia: tendencia, estacionalidad semanal, efecto de los feriados y escalón del cambio de nivel."""
+    from prophet import Prophet
+    for nombre in ("prophet", "cmdstanpy"):
+        logging.getLogger(nombre).setLevel(logging.ERROR)
+    s = Y_hist[celda].dropna()
+    df = pd.DataFrame({"ds": s.index, "y": s.values})
+    df["cambio_nivel"] = (df.ds >= CAMBIO_NIVEL).astype(float)
+    usar_cambio = 0 < df.cambio_nivel.mean() < 1
+    m = Prophet(yearly_seasonality=False, weekly_seasonality=True, daily_seasonality=False,
+                holidays=FERIADOS, changepoint_prior_scale=changepoint_prior_scale)
+    if usar_cambio:
+        m.add_regressor("cambio_nivel", standardize=False)
+    m.fit(df)
+    f = m.predict(df[["ds", "cambio_nivel"]])
+    out = pd.DataFrame({"real": s.values, "ajuste": f.yhat.values, "tendencia": f.trend.values,
+                        "semanal": f.weekly.values, "feriados": f["holidays"].values if "holidays" in f else 0.0,
+                        "cambio_nivel": f["cambio_nivel"].values if usar_cambio else 0.0}, index=s.index)
+    out.attrs["puntos_cambio"] = list(m.changepoints[np.abs(np.nanmean(m.params["delta"], axis=0)) > 0.01])
+    return out
+
+
+def fig_prophet_componentes(comp: pd.DataFrame, celda: str, ruta=None):
+    fig, axes = plt.subplots(4, 1, figsize=(8.2, 7.2), sharex=True)
+    axes[0].plot(comp.index, comp.real, color="#bcbab3", lw=.8, label="Real")
+    axes[0].plot(comp.index, comp.ajuste, color=COL["prophet"], lw=1.2, label="Ajuste de Prophet")
+    axes[0].legend(frameon=False, fontsize=7.5); axes[0].set_ylabel("PRB DL (%)")
+    axes[1].plot(comp.index, comp.tendencia + comp.cambio_nivel, color=COL["prophet"], lw=1.4)
+    for t in comp.attrs.get("puntos_cambio", []):
+        axes[1].axvline(t, color=TXT2, lw=.5, ls=":")
+    axes[1].set_ylabel("Tendencia + escalón\n(p.p.)")
+    sem = comp.semanal.groupby(comp.index.dayofweek).mean()
+    axes[2].plot(comp.index, comp.semanal, color=COL["prophet"], lw=.8)
+    axes[2].set_ylabel("Semanal (p.p.)")
+    axes[3].bar(comp.index, comp.feriados, color=COL["planificacion"], width=1)
+    axes[3].set_ylabel("Feriados (p.p.)")
+    axes[3].xaxis.set_major_formatter(mdates.DateFormatter("%m/%Y"))
+    fig.suptitle(f"Componentes de Prophet · celda {celda}", fontsize=10, color=TXT2)
+    fig.tight_layout()
+    if ruta: guardar(fig, ruta)
+    return fig, sem
+
+
+def coeficientes_regresion(Y_hist: pd.DataFrame) -> pd.DataFrame:
+    """Coeficientes de la regresión lineal de cada celda (misma especificación que regresion_lineal):
+    tendencia en p.p. al mes, efecto de cada día respecto al lunes, feriado y escalón de octubre."""
+    from sklearn.linear_model import LinearRegression
+    nombres = ["tendencia_pp_mes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo",
+               "feriado", "escalón_14oct"]
+    X = _diseno(Y_hist.index)
+    filas = {}
+    for c in Y_hist.columns:
+        y = Y_hist[c].values
+        ok = ~np.isnan(y)
+        if ok.sum() < 2 * M_ESTACIONAL:
+            continue
+        Xc = X[ok]
+        usar = Xc.std(axis=0) > 0
+        lr = LinearRegression().fit(Xc[:, usar], y[ok])
+        coef = np.full(X.shape[1], np.nan)
+        coef[usar] = lr.coef_
+        coef[0] *= 30                     # p.p./día → p.p./mes
+        filas[c] = coef
+    return pd.DataFrame.from_dict(filas, orient="index", columns=nombres)
+
+
+def fig_coeficientes_regresion(coefs: pd.DataFrame, ruta=None):
+    fig, ax = plt.subplots(figsize=(7.6, 3.2))
+    cols = list(coefs.columns)
+    datos = [coefs[c].dropna().values for c in cols]
+    bp = ax.boxplot(datos, showfliers=False, widths=.55, patch_artist=True, medianprops=dict(color="white", lw=1.4))
+    for caja in bp["boxes"]:
+        caja.set(facecolor=COL["lineal"], edgecolor=COL["lineal"], alpha=.85)
+    ax.axhline(0, color=TXT2, lw=.9)
+    ax.set_xticks(range(1, len(cols) + 1), [c.replace("_pp_mes", "\n(p.p./mes)").replace("_", " ") for c in cols], fontsize=7.5)
+    ax.set_ylabel("Coeficiente (p.p. de PRB)"); ax.grid(axis="x", visible=False)
+    if ruta: guardar(fig, ruta)
+    return fig
+
+
+def importancia_ventana_neural(arquitectura: str, params: dict | None, Y: pd.DataFrame, real: pd.DataFrame,
+                               t0=None, h: int = 30, bloque: int = 7) -> pd.Series:
+    """C50 para TCN y PatchTST: importancia por oclusión de la ventana de entrada. Se entrena el
+    modelo con la historia hasta t0 (último origen de validación, sin tocar la prueba) y, bloque a
+    bloque de `bloque` días, se sustituyen los valores de entrada por la media de la ventana de
+    cada celda. La importancia es cuánto sube el MAE de los h días siguientes al ocultar ese bloque."""
+    t0 = pd.Timestamp(t0) if t0 is not None else ORIGENES_VALIDACION[-1]
+    p = {**NEURAL_PARAMS[arquitectura], **(params or {})}
+    Yh = Y.loc[:t0]
+    nf, df = ajustar_neural(arquitectura, params, Yh, h)
+    fut = _fechas_futuras(Yh, h)
+    R = Y.loc[fut].where(real.loc[fut])
+
+    def mae(P):
+        return float(np.nanmean(np.abs(P.values - R[P.columns].values)))
+
+    base = mae(predecir_neural(nf, df, Yh, h))
+    n = int(p["input_size"])
+    ini_ventana = t0 - pd.Timedelta(days=n - 1)
+    media = df[df.ds >= ini_ventana].groupby("unique_id").y.mean()
+    imp = {}
+    for k in range(int(np.ceil(n / bloque))):
+        hasta = t0 - pd.Timedelta(days=k * bloque)
+        desde = max(ini_ventana, hasta - pd.Timedelta(days=bloque - 1))
+        d2 = df.copy()
+        m = (d2.ds >= desde) & (d2.ds <= hasta)
+        d2.loc[m, "y"] = d2.loc[m, "unique_id"].map(media).values
+        imp[f"{k * bloque + 1}-{min((k + 1) * bloque, n)}"] = mae(predecir_neural(nf, d2, Yh, h)) - base
+        print(f"    {arquitectura}: bloque de días {k * bloque + 1}-{min((k + 1) * bloque, n)} antes del origen")
+    s = pd.Series(imp, name=arquitectura)
+    s.index.name = "días antes del origen"
+    s.attrs["mae_base"] = base
+    return s
+
+
+def fig_importancia_redes(imp: dict, ruta=None):
+    fig, axes = plt.subplots(1, len(imp), figsize=(4.0 * len(imp), 3.0), squeeze=False)
+    for ax, (arq, s) in zip(axes[0], imp.items()):
+        ax.bar(range(len(s)), s.values, color=COL.get(arq), width=.65)
+        ax.set_xticks(range(len(s)), s.index, fontsize=7, rotation=45)
+        ax.set_title(f"{NOMBRE_MODELO[arq]} · MAE sin ocultar {s.attrs.get('mae_base', np.nan):.2f}".replace(".", ","),
+                     fontsize=9, color=TXT2)
+        ax.set_xlabel("Bloque oculto (días antes del origen)")
+        ax.grid(axis="x", visible=False)
+    axes[0, 0].set_ylabel("Aumento del MAE (p.p.)")
+    fig.tight_layout()
+    if ruta: guardar(fig, ruta)
+    return fig
+
+
+# ---------------------------------------------------------------- 10.5 Error por régimen de carga (C54)
+def grupos_regimen(Y: pd.DataFrame, small: pd.Series | None = None) -> pd.DataFrame:
+    """Clasifica cada celda con información anterior a la prueba (hasta el 31/12/2025):
+    carga media en la validación, tipo de celda, subida en el cambio de nivel de octubre y
+    tendencia de 2025."""
+    val = Y.loc[FIN_TRAIN + pd.Timedelta(days=1):FIN_VAL]
+    carga = pd.cut(val.mean(), [-np.inf, 30, 60, np.inf], labels=["< 30 %", "30-60 %", "> 60 %"])
+    antes = Y.loc[CAMBIO_NIVEL - pd.Timedelta(days=14):CAMBIO_NIVEL - pd.Timedelta(days=1)].mean()
+    despues = Y.loc[CAMBIO_NIVEL:CAMBIO_NIVEL + pd.Timedelta(days=13)].mean()
+    subida = (despues / antes.replace(0, np.nan) - 1) * 100
+    hist = Y.loc[:FIN_VAL]
+    t = np.arange(len(hist), dtype=float)
+    pend = {}
+    for c in hist.columns:
+        y = hist[c].values; ok = ~np.isnan(y)
+        pend[c] = np.polyfit(t[ok], y[ok], 1)[0] * 30 if ok.sum() > 30 else np.nan
+    pend = pd.Series(pend)
+    g = pd.DataFrame({
+        "carga_media_validacion": carga.astype(str),
+        "subida_octubre": np.where(subida > 20, "sube > 20 %", "sube ≤ 20 %"),
+        "tendencia_2025": np.where(pend > 1, "creciente (> 1 p.p./mes)", "estable o decreciente"),
+    }, index=Y.columns)
+    if small is not None:
+        g["tipo"] = small.reindex(Y.columns).map({True: "small cell", False: "macrocelda"})
+    g.attrs["subida_pct"], g.attrs["pendiente"] = subida, pend
+    return g
+
+
+def error_por_regimen(pred: pd.DataFrame, Y: pd.DataFrame, real: pd.DataFrame, grupos: pd.DataFrame,
+                      horizonte: int = 30) -> pd.DataFrame:
+    """MAE de cada modelo en cada grupo de celdas, para cada criterio de grupos_regimen."""
+    d = _errores(pred[pred.horizonte == horizonte], Y, real)
+    partes = []
+    for crit in grupos.columns:
+        d["grupo"] = d.celda.map(grupos[crit])
+        t = d.groupby(["grupo", "modelo"]).ae.mean().unstack()
+        t = t[_orden(t.columns)]
+        t.insert(0, "celdas", grupos[crit].value_counts().reindex(t.index))
+        t.index = pd.MultiIndex.from_product([[crit], t.index], names=["criterio", "grupo"])
+        partes.append(t)
+    return pd.concat(partes).round(3)
+
+
+def fig_error_regimen(tabla: pd.DataFrame, criterio: str = "carga_media_validacion", ruta=None):
+    t = tabla.xs(criterio, level="criterio").drop(columns="celdas")
+    orden = [g for g in ["< 30 %", "30-60 %", "> 60 %"] if g in t.index] or list(t.index)
+    t = t.reindex(orden)
+    mods = list(t.columns)
+    fig, ax = plt.subplots(figsize=(7.4, 3.0))
+    x = np.arange(len(t)); w = .8 / len(mods)
+    for k, m in enumerate(mods):
+        ax.bar(x + (k - (len(mods) - 1) / 2) * w, t[m].values, w, color=COL.get(m), label=NOMBRE_MODELO.get(m, m))
+    n = tabla.xs(criterio, level="criterio").celdas.reindex(orden)
+    ax.set_xticks(x, [f"{g}\n({int(c)} celdas)" for g, c in zip(orden, n)], fontsize=8)
+    ax.set_ylabel("MAE a 30 días (p.p.)"); ax.set_xlabel("Carga media de la celda en la validación")
+    ax.grid(axis="x", visible=False)
+    ax.legend(frameon=False, fontsize=7.5, loc="center left", bbox_to_anchor=(1.01, 0.5))
+    if ruta: guardar(fig, ruta)
+    return fig
+
+
+def celdas_prophet_peor(pred: pd.DataFrame, Y: pd.DataFrame, real: pd.DataFrame, grupos: pd.DataFrame,
+                        horizonte: int = 30, n: int = 20) -> pd.DataFrame:
+    """Celdas en las que Prophet es claramente peor que el mejor de los demás modelos (sin contar el
+    ingenuo): diferencia de MAE a 30 días y características de la celda."""
+    d = _errores(pred[pred.horizonte == horizonte], Y, real)
+    m = d.groupby(["celda", "modelo"]).ae.mean().unstack()
+    otros = [c for c in m.columns if c not in ("prophet", "naive")]
+    out = pd.DataFrame({"MAE_prophet": m["prophet"], "MAE_mejor_otro": m[otros].min(axis=1),
+                        "mejor_otro": m[otros].idxmin(axis=1).map(NOMBRE_MODELO)})
+    out["diferencia"] = out.MAE_prophet - out.MAE_mejor_otro
+    out["PRB_real_medio"] = d.groupby("celda").y.mean()
+    out = out.join(grupos)
+    out["subida_octubre_pct"] = grupos.attrs["subida_pct"].reindex(out.index)
+    return out.sort_values("diferencia", ascending=False).head(n).round(2)
+
+
+# ---------------------------------------------------------------- 10.6 Esquema final del conjunto de datos (C22)
+def esquema_final(Y: pd.DataFrame, real: pd.DataFrame, E: pd.DataFrame, enlace: str = "DL") -> pd.DataFrame:
+    """Tabla resumen del conjunto de datos tal como entra a los modelos: por conjunto, fechas,
+    días, celdas, valores reales y rellenados, etiquetas (episodios con la regla activa) y orígenes."""
+    filas = []
+    for nombre, ini, fin, orig in (("Entrenamiento", INI, FIN_TRAIN, None),
+                                   ("Validación", FIN_TRAIN + pd.Timedelta(days=1), FIN_VAL, origenes_validacion),
+                                   ("Prueba", FIN_VAL + pd.Timedelta(days=1), FIN, origenes)):
+        y, r = Y.loc[ini:fin], real.loc[ini:fin]
+        e = E[(E.enlace == enlace) & (E.conjunto == conjunto(fin))]
+        fila = {"Conjunto": nombre, "Fechas": f"{ini:%d/%m/%Y} a {fin:%d/%m/%Y}", "Días": len(y),
+                "Celdas con datos": int(y.notna().any().sum()),
+                "Valores reales": int(r.values.sum()), "Valores rellenados": int((y.notna() & ~r).values.sum()),
+                "Episodios planificación": int((e.alerta == "planificacion").sum()),
+                "Episodios acción inmediata": int((e.alerta == "accion").sum()),
+                "Celdas con algún episodio": int(e.celda.nunique()),
+                "Uso": {"Entrenamiento": "Ajuste de los modelos",
+                        "Validación": "Hiperparámetros (Optuna) y calibración del umbral",
+                        "Prueba": "Evaluación final (origen móvil)"}[nombre]}
+        for h in HORIZONTES:
+            fila[f"Orígenes a {h} días"] = len(orig(h)) if orig else 0
+        filas.append(fila)
+    return pd.DataFrame(filas).set_index("Conjunto")

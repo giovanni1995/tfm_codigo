@@ -1,0 +1,21 @@
+celda,MAE_prophet,MAE_mejor_otro,mejor_otro,diferencia,PRB_real_medio,carga_media_validacion,subida_octubre,tendencia_2025,tipo,subida_octubre_pct
+C0087,19.07,12.61,XGBoost,6.46,60.7,> 60 %,sube ≤ 20 %,estable o decreciente,macrocelda,
+C1208,15.0,8.92,XGBoost,6.08,44.08,> 60 %,sube > 20 %,creciente (> 1 p.p./mes),macrocelda,36.64
+C0945,12.32,8.15,TCN,4.16,36.49,30-60 %,sube > 20 %,creciente (> 1 p.p./mes),macrocelda,50.7
+C0152,14.48,10.57,TCN,3.91,43.98,30-60 %,sube > 20 %,estable o decreciente,macrocelda,33.07
+C0777,20.18,16.34,XGBoost,3.84,67.68,30-60 %,sube > 20 %,creciente (> 1 p.p./mes),macrocelda,35.4
+C0054,15.32,11.49,XGBoost,3.83,56.63,< 30 %,sube > 20 %,estable o decreciente,macrocelda,38.82
+C0120,14.65,10.91,XGBoost,3.74,61.1,< 30 %,sube > 20 %,estable o decreciente,macrocelda,53.26
+C1052,9.77,6.21,PatchTST,3.56,38.5,< 30 %,sube ≤ 20 %,estable o decreciente,macrocelda,8.17
+C0242,6.07,2.54,XGBoost,3.53,8.58,< 30 %,sube > 20 %,estable o decreciente,macrocelda,28.6
+C0362,9.5,6.13,XGBoost,3.37,16.5,30-60 %,sube ≤ 20 %,creciente (> 1 p.p./mes),macrocelda,-0.5
+C0326,12.09,8.94,PatchTST,3.14,14.73,< 30 %,sube ≤ 20 %,estable o decreciente,macrocelda,-3.56
+C0086,7.72,4.7,XGBoost,3.02,17.53,30-60 %,sube ≤ 20 %,estable o decreciente,macrocelda,
+C1241,6.8,3.82,Combinación,2.99,25.36,30-60 %,sube ≤ 20 %,estable o decreciente,macrocelda,17.36
+C0552,8.59,5.75,XGBoost,2.85,69.2,> 60 %,sube > 20 %,creciente (> 1 p.p./mes),macrocelda,274.04
+C0122,10.35,7.53,TCN,2.82,40.16,30-60 %,sube > 20 %,creciente (> 1 p.p./mes),macrocelda,39.42
+C0218,16.08,13.26,Combinación,2.82,51.65,> 60 %,sube > 20 %,creciente (> 1 p.p./mes),macrocelda,58.73
+C0617,8.98,6.18,XGBoost,2.8,60.44,30-60 %,sube ≤ 20 %,estable o decreciente,macrocelda,-9.68
+C0020,4.54,1.8,PatchTST,2.73,3.19,< 30 %,sube ≤ 20 %,estable o decreciente,small cell,-29.54
+C1389,10.44,7.89,PatchTST,2.55,43.78,30-60 %,sube > 20 %,creciente (> 1 p.p./mes),macrocelda,134.08
+C1585,7.89,5.35,Regresión lineal,2.54,22.82,< 30 %,sube > 20 %,creciente (> 1 p.p./mes),macrocelda,103.59

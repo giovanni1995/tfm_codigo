@@ -1,0 +1,7 @@
+regla,enlace,alerta,entrenamiento,validación,prueba
+RL-80,DL,accion,5 (4),53 (53),45 (45)
+RL-80,DL,planificacion,4 (4),37 (37),68 (67)
+RN-80,DL,accion,2 (2),35 (35),25 (25)
+RN-80,DL,planificacion,2 (2),22 (22),43 (43)
+CNT-85,DL,accion,2 (2),19 (19),15 (15)
+CNT-85,DL,planificacion,2 (2),22 (22),43 (43)

@@ -1,0 +1,10 @@
+criterio,grupo,celdas,naive,lineal,prophet,xgboost,tcn,patchtst,combinacion
+carga_media_validacion,30-60 %,319,11.249,8.456,8.251,8.781,9.282,8.602,8.159
+carga_media_validacion,< 30 %,1123,5.094,3.869,3.764,4.176,3.974,3.843,3.787
+carga_media_validacion,> 60 %,164,8.688,7.017,6.699,6.923,8.018,6.841,6.526
+subida_octubre,sube > 20 %,891,8.037,6.167,6.034,6.385,6.715,6.141,5.974
+subida_octubre,sube ≤ 20 %,715,5.0,3.776,3.612,4.11,3.855,3.792,3.644
+tendencia_2025,creciente (> 1 p.p./mes),443,10.038,7.833,7.621,7.901,8.686,7.716,7.478
+tendencia_2025,estable o decreciente,1163,5.406,4.061,3.939,4.407,4.205,4.096,3.967
+tipo,macrocelda,1562,6.708,5.119,4.972,5.387,5.458,5.112,4.958
+tipo,small cell,44,5.844,4.505,4.346,4.819,4.856,4.486,4.129
